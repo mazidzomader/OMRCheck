@@ -11,12 +11,19 @@ String answerLabel(int a) => switch (a) {
 };
 
 /// Results table, one row per student. Opens directly in Excel / Google Sheets.
+/// Key entry as text: "B", "A/C" for several accepted answers, "Cancelled", or empty.
+String keyLabel(int k) {
+  if (k == keyCancelled) return 'Cancelled';
+  return acceptedOptions(k).map((o) => optionLabels[o]).join('/');
+}
+
 String buildResultsCsv(Exam exam, List<StudentResult> results) {
   final n = exam.config.questionCount;
   final rows = <List<String>>[
     [
       'Student ID',
       'Name',
+      if (exam.hasSets) 'Set',
       'Score',
       'Out of',
       'Percent',
@@ -24,17 +31,28 @@ String buildResultsCsv(Exam exam, List<StudentResult> results) {
       'Wrong',
       'Blank',
       'Multiple',
+      'Grade',
+      'Result',
       for (var q = 1; q <= n; q++) 'Q$q',
       'Scanned at',
     ],
-    ['KEY', '', '', '', '', '', '', '', '', for (final k in exam.answerKey) k == keyUnset ? '' : optionLabels[k], ''],
+    for (var s = 0; s < exam.keys.length; s++)
+      [
+        exam.hasSets ? 'KEY ${setLabels[s]}' : 'KEY',
+        '',
+        if (exam.hasSets) setLabels[s],
+        for (var i = 0; i < 9; i++) '',
+        for (final k in exam.keys[s]) keyLabel(k),
+        '',
+      ],
   ];
   final sorted = [...results]..sort((a, b) => a.studentId.compareTo(b.studentId));
   for (final r in sorted) {
-    final g = exam.gradeAnswers(r.answers);
+    final g = exam.gradeAnswers(r.answers, setIndex: r.setIndex);
     rows.add([
       r.studentId,
       r.studentName,
+      if (exam.hasSets) r.setIndex == null ? '' : setLabels[r.setIndex!],
       formatScore(g.score),
       formatScore(g.maxScore),
       g.percent.toStringAsFixed(1),
@@ -42,6 +60,8 @@ String buildResultsCsv(Exam exam, List<StudentResult> results) {
       '${g.wrong}',
       '${g.blank}',
       '${g.multiple}',
+      g.grade,
+      g.passed ? 'Pass' : 'Fail',
       for (var q = 0; q < n; q++) answerLabel(q < r.answers.length ? r.answers[q] : answerBlank),
       r.scannedAt.toIso8601String(),
     ]);

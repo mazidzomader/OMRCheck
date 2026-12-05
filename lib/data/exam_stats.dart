@@ -10,6 +10,7 @@ class ExamStats {
     required this.highest,
     required this.lowest,
     required this.maxScore,
+    required this.passCount,
     required this.questionCorrectRate,
     required this.optionCounts,
   });
@@ -19,6 +20,9 @@ class ExamStats {
   final double highest;
   final double lowest;
   final double maxScore;
+  final int passCount;
+
+  double get passRate => count == 0 ? 0 : passCount / count * 100;
 
   /// Fraction of students who answered each question correctly (null if ungraded).
   final List<double?> questionCorrectRate;
@@ -27,7 +31,7 @@ class ExamStats {
   final List<List<int>> optionCounts;
 
   factory ExamStats.of(Exam exam, List<StudentResult> results) {
-    final grades = [for (final r in results) exam.gradeAnswers(r.answers)];
+    final grades = [for (final r in results) exam.gradeAnswers(r.answers, setIndex: r.setIndex)];
     final scores = [for (final g in grades) g.score];
     final n = exam.config.questionCount;
     final rates = <double?>[];
@@ -41,14 +45,16 @@ class ExamStats {
         if (grades[i].outcomes[q] == QuestionOutcome.correct) correct++;
       }
       counts.add(c);
-      rates.add(exam.answerKey[q] == keyUnset || results.isEmpty ? null : correct / results.length);
+      final graded = exam.keys.every((k) => keyIsSet(k[q]) && k[q] != keyCancelled);
+      rates.add(!graded || results.isEmpty ? null : correct / results.length);
     }
     return ExamStats._(
       count: results.length,
       average: scores.isEmpty ? 0 : scores.reduce((a, b) => a + b) / scores.length,
       highest: scores.isEmpty ? 0 : scores.reduce((a, b) => a > b ? a : b),
       lowest: scores.isEmpty ? 0 : scores.reduce((a, b) => a < b ? a : b),
-      maxScore: exam.gradeAnswers(const []).maxScore,
+      maxScore: exam.maxScore,
+      passCount: grades.where((g) => g.passed).length,
       questionCorrectRate: rates,
       optionCounts: counts,
     );

@@ -1,63 +1,129 @@
 # Progress
 
-Status legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[!]` blocked
+Tracks every feature in `docs/FEATURES.md` against the current code.
+Legend: `[x]` done · `[~]` partial (built, but not yet to spec) · `[ ]` missing · `[!]` blocked
 
-## Milestone 0 — Environment ✔
-- [x] Flutter SDK 3.50.2 installed at `C:\src\flutter`, added to user PATH
-- [x] Android toolchain verified (`flutter doctor`), licenses accepted
-- [x] Project scaffolded (`omr_check`, org `com.omrcheck`; android/ios/web/windows/macos/linux)
-- [x] Android `minSdk = 24` pinned, camera permission + optional camera feature in manifest
-- [x] Dependencies: image, pdf, printing, image_picker, camera, shared_preferences, share_plus, provider, path_provider, material_ui
-- [x] Emulator images API 24 (google_apis) + API 36 (google_apis_playstore) installed
-- [x] AVDs `OMR_API24_Min`, `OMR_API36_Dev` created (virtual-scene camera); API 36 boot-tested
-- [x] Android debug build (first Gradle build ≈ 13 min, incremental ≈ 1 min)
-- [x] App installs and launches on `OMR_API24_Min` (Android 7.0) and `OMR_API36_Dev` (Android 16)
+Nothing here is started without the user asking (CLAUDE.md working rules).
 
-## Milestone 1 — OMR engine (pure Dart) ✔
-- [x] `SheetConfig`, `SheetLayout` (markers, orientation mark, ID grid, columns, hit-testing)
-- [x] Homography solver + perspective warp
-- [x] Adaptive threshold + connected components marker detection
-- [x] Orientation resolution (0/90/180/270°)
-- [x] Bubble fill measurement (inner mean vs. local paper ring)
-- [x] Adaptive fill classifier (Otsu split, midpoint threshold, confidence, erasure handling)
-- [x] Student ID decoding, grading with negative marking
-- [x] Synthetic sheet generator + 16 engine tests green
-- [x] Real-PDF print→scan round trip (`tool/sheet_roundtrip.dart` + `tool/fill_and_photograph.py`): 5/5 photos perfect, ~0.5 s each
+## Environment
+- [x] Flutter 3.50.2 at `C:\src\flutter`; Android toolchain verified; licences accepted
+- [x] Project scaffolded (`omr_check`, org `com.omrcheck`)
+- [x] Emulators `OMR_API24_Min` (Android 7.0) and `OMR_API36_Dev` (Android 16); app runs on both
+- [!] Spec minimum is Android 8.0 (API 26). Code is pinned to API 24 and there is no API 26 emulator (Conflict C1)
 
-## Milestone 2 — App MVP ✔ (pending on-device verification)
-- [x] Theme (Material 3 via `material_ui`, light/dark, StatusColors extension)
-- [x] Models + JSON repository (shared_preferences), regrade-on-key-change
-- [x] Home, Exam editor (layout, marking, key grid, scan master sheet)
-- [x] Printable sheet PDF preview / print / share
-- [x] Scan flow (camera/gallery → isolate → review), retry on failure
-- [x] Review screen: overlay, tap-to-correct, flagged rows, duplicate-roll check, save & scan next
-- [x] Results list (sort/search), result detail with edits, question analysis, CSV export
-- [x] Data + widget tests green (23 tests total)
-- [x] On-emulator end-to-end (API 36): create exam → scan master sheet for key (75/80, 5 blanks flagged correctly) → scan student sheet via system photo picker → 75/75, roll 25021640 → saved, persisted across reinstall
-- [ ] Manual pass with a **real printed sheet and real phone camera** (`docs/TESTING.md` checklist) — needs the user's printer/phone
-- [ ] Full scan flow on API 24 (only launch verified there so far)
+## Version 1 (MVP), per FEATURES.md §5
 
-## Milestone 3 — Product polish (next up, in order; start each only when the user asks)
-0. [ ] **Design refresh to UI guide v2 "Ink & Paper"** (ADR-008). The current UI still uses the v1
-   look (teal seed colour, tinted pills, circle-icon empty states, extended FAB, card stacks) and
-   does not meet the new guide. Needs: theme tokens, bundled fonts, register-style lists, copy
-   changes ("Mark sheets" etc.).
-1. [ ] Live camera viewfinder with real-time marker detection + auto-capture (`camera` package)
-2. [ ] Bangla localisation (bn) + English
-3. [ ] App icon, splash, onboarding
-4. [ ] Multiple question sets (set-code bubbles)
-5. [ ] PDF result report + per-student slips
-6. [ ] SQLite (drift) storage + backup/restore
-See `docs/ROADMAP.md` for M4/M5.
+### Sheet generator with the one-page limit (§3.1)
+- [x] Single A4 portrait page; hard cap of 100 questions in every configuration
+- [x] Exam title optional; options 2–5; roll/ID digits 0–10; set code A–D; optional Name and Date fields
+- [x] Max recalculated whenever options, ID digits or set code change; over the cap shows
+      "At most N questions fit on one A4 page with these settings" and the Create button is disabled
+- [x] Live preview of the exact sheet (renders the same PDF that prints), updates as inputs change
+- [x] Layout template (bubble positions, markers) saved with each exam; the scanner reads it
+- [x] Printable PDF generated on the device; corner markers and blank margin; share/print via system sheet
+- [!] Limits must be confirmed with a printed prototype (Open decision D1)
+
+### Camera, gallery and PDF scan (§3.2)
+- [~] Camera: system camera app. No live viewfinder, auto corner detection or auto-capture yet
+- [x] Gallery import
+- [x] PDF import: each page rendered on the device (150 dpi) and read as one student; unreadable
+      pages are listed by page number; the teacher checks each page in turn ("page 2 of 5")
+- [x] Perspective, skew and lighting correction
+- [x] Quality check: cut-off corners (markers not found), blur and glare (printed bubble outlines
+      not visible) are rejected with a plain message and a Retake button
+
+### Bubble, roll/ID and set code reading (§3.3)
+- [x] Filled / empty / erased / lightly marked, multiple-mark and blank detection
+- [x] Roll/ID reading from the bubble grid
+- [x] Set code reading; the matching set's key is applied; unreadable set must be chosen before saving
+- [x] OMRCheck-generated sheets supported
+
+### Answer key and marking scheme (§3.4)
+- [x] Answer key entry; scan a master sheet to create the key (fills the set read from the master)
+- [x] Multiple keys, one per set (A–D)
+- [x] Marks per correct, negative marking, section weights (question ranges with their own marks)
+- [x] Multiple accepted answers per question; cancelled question gives everyone full marks
+- [x] Instant score, percentage, grade and pass/fail. Grade bands and pass mark use provisional
+      defaults (A+ 80 … D 33, F below; pass 33%) until open decision D3 is settled; pass mark is editable
+
+### Annotated result and manual override (§3.5)
+- [x] Annotated image (correct, wrong, correct answer(s) shown, set code)
+- [x] Manual override with live score, grade and pass/fail update
+
+### Local storage, CSV and PDF export
+- [~] Local storage: JSON in shared_preferences, not a local database (Conflict C5). Older saved
+      exams migrate automatically to the new key format
+- [x] Re-grade after a key change without rescanning; duplicate roll warning
+- [x] CSV export (now with set, grade and result columns, one KEY row per set)
+- [x] PDF export of results (summary + one row per student)
+
+### Verification
+- [x] 40 automated tests (engine incl. set code, blur rejection, one-page cap, template round trip;
+      grading incl. sets, accepted answers, cancelled, sections, grades; widget test for the disabled
+      Create button)
+- [x] Real-PDF print→fill→photo round trip: 5/5 photos read perfectly with the quality check on
+- [~] On emulator (API 36): an existing exam migrated correctly (key 75/80, score 75), the live preview
+      updates when the set code and date are turned on, and 150 questions shows the limit message and
+      disables Create. Not yet tried on the emulator: PDF import, scanning a set-code sheet, PDF export
+- [ ] Real printed sheet + real phone camera test (needs the user)
+
+### V1 still open
+- Live camera scan with automatic corner detection and auto-capture (§3.2)
+- Local database instead of shared_preferences (C5, awaiting decision)
+- minSdk 26 (C1, awaiting decision)
+
+## Version 2
+- [ ] Batch mode with a running counter
+- [~] Item analysis: a "Question analysis" screen exists (built ahead of plan, Conflict C6)
+- [ ] Backup and restore
+- [ ] ML mark classifier (TFLite)
+- [ ] Bangla and English localisation
+- [ ] Existing board sheets through a template builder
+
+## Version 3
+- [ ] Handwriting reading (name and ID), on-device model
+- [ ] Desktop polish (incl. drag-and-drop for images and PDFs)
+- [ ] Smart insights: plain-language class performance, on-device
+
+## In FEATURES.md §3 but not yet assigned to a version
+Needs the user to place each item in V1/V2/V3:
+- [ ] Review queue for low-confidence or ambiguous sheets (§3.5); low-confidence rows are already flagged per sheet
+- [ ] Classes, exams and student lists; roster import from CSV/Excel; missing-student list (§3.6)
+- [x] Class summary: average, highest, lowest, pass rate (§3.7)
+- [~] Score distribution chart: exists inside the Question analysis screen (§3.7)
+- [ ] Excel export; per-student report card PDF (§3.7)
+- [~] Light and dark themes: both exist, but in the v1 look, not "Ink & Paper" (§3.8)
+- [ ] Onboarding with a sample sheet (§3.8)
+- [ ] Optional app lock (PIN or biometric) (§3.8)
+- [ ] Low-end device mode for old phones and Android 8.0 (§3.8)
+- [ ] Design refresh to UI guide v2 "Ink & Paper" (ADR-008). It isn't a spec feature but is required by
+      the user's design rule; the current UI still has the v1 teal look.
+
+## Conflicts between the spec and the current project (need the user's decision)
+| # | FEATURES.md | Current state |
+|---|---|---|
+| C1 | Min Android 8.0 / API 26 | `minSdk = 24`; emulators are API 24 and 36, none at API 26 |
+| C2 | Android first, desktop later | Project also scaffolded for iOS, web, macOS, Linux |
+| C3 | Corner detection with OpenCV | Pure-Dart computer vision (`package:image`), no OpenCV (ADR-004) |
+| C5 | Local database for all results | shared_preferences JSON (ADR-007) |
+| C6 | "Nothing is built that is not listed" | Built outside the spec/plan: "How it works" screen; Question analysis ahead of V2; unused `camera` dependency |
+
+## Open decisions (FEATURES.md §6)
+- D1. Confirm question and option limits after a print test (needs the user's printer and phone).
+- D2. Version 1: own generated sheets only, or existing board sheets too? (Template builder is planned for V2.)
+- D3. Final grading scale and pass mark defaults.
 
 ## Known issues / notes
-- Fixed during emulator testing: red-tinted sheet in review (1-channel JPEG encode), truncated stat tiles on phones, "1 digits" copy.
-- Debug APK is ~180 MB (debug JIT, all ABIs); release `--split-per-abi` builds will be far smaller — measure in M5.
-- `pdf` built-in font has no bullet glyph — bullets are drawn as shapes in `sheet_pdf.dart`.
-- Bangla text in the PDF will need an embedded font (Noto Sans Bengali) when localisation lands.
+- Debug APK is ~180 MB (debug JIT, all ABIs). Release `--split-per-abi` builds will be far smaller; not yet measured.
+- `pdf` built-in font has no bullet glyph, so bullets are drawn as shapes in `sheet_pdf.dart`.
+- Bangla text in PDFs will need an embedded font (Noto Sans/Serif Bengali).
 
 ## Session log
 | Date | Summary |
 |---|---|
-| 2026-12-05 | Docs only: UI guide rewritten as v2 "Ink & Paper" for teachers (anti-slop rules, palette, type, tone); ADR-008; CLAUDE.md working rules ("do only what the user asks"). No code changed. |
-| 2026-12-05 | Installed Flutter + Android images/AVDs, scaffolded project, pinned minSdk 24, wrote docs. Built full engine (tests + real-PDF round trip), data layer, all MVP screens; migrated to `material_ui`; fixed UTF-8 corruption from PowerShell edits and a dropdown overflow found by widget test. |
+| 2026-12-05 | Docs brought up to date with the V1 build; branched and pushed to GitHub. |
+| 2026-12-05 | Version 1 build (1.5 h): sheet generator to spec (optional title/name/date, set code A–D, 100-question cap, disabled Create, live preview, saved layout template); set code reading; quality check (blur/glare/cut-off) with Retake; PDF import; multiple keys per set, accepted answers, cancelled questions, sections, grade and pass/fail; pass rate; PDF results export. Added `file_picker`. 40 tests green (incl. loading pre-cap exams over 100 questions), round trip 5/5. Not done: live camera auto-capture, database, minSdk 26. |
+| 2026-12-05 | Docs only: saved the user's spec as `docs/FEATURES.md` (source of truth); realigned CLAUDE.md, PROGRESS, ROADMAP, DECISIONS, DESIGN, SHEET_SPEC, TESTING, SETUP, UI_GUIDE and README to it; listed conflicts C1–C6. No code changed. |
+| 2026-12-05 | Opened the API 36 emulator and ran the app (`flutter run`). No code changed. |
+| 2026-12-05 | Docs only: UI guide rewritten as v2 "Ink & Paper" for teachers; ADR-008; CLAUDE.md working rules. No code changed. |
+| 2026-12-05 | Installed Flutter + Android images/AVDs, scaffolded project, wrote docs. Built engine (tests + real-PDF round trip), data layer and MVP screens; migrated to `material_ui`; fixed UTF-8 corruption and UI bugs found on the emulator. |

@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
     for (final photo in photos) {
       final sw = Stopwatch()..start();
       try {
-        final r = const OmrEngine().process(photo.readAsBytesSync(), config);
+        final r = const OmrEngine().process(photo.readAsBytesSync(), SheetLayout(config).template);
         final exp = (expected['answers'] as List).cast<int>();
         final wrong = [
           for (var q = 0; q < exp.length; q++)

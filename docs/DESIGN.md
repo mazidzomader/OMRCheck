@@ -1,9 +1,19 @@
 # Design
 
 ## Goal
-Grade printed OMR answer sheets with a phone camera, accurately enough to replace an OMR
-machine for schools, coaching centres and admission tests. Works offline, on cheap Android
-phones (Android 7.0+), and on iOS, web and desktop.
+Per `docs/FEATURES.md`: an on-device app for teachers that checks OMR answer sheets from the
+phone camera, a photo or a PDF, and generates printable OMR sheets. Fully on-device and offline.
+Android first (min Android 8.0 / API 26), desktop later.
+
+> **This document describes the architecture as currently built.** Where it differs from
+> FEATURES.md, FEATURES.md wins. Known gaps:
+> - Detection is pure Dart (`package:image`); the spec names OpenCV (PROGRESS C3).
+> - Storage is shared_preferences JSON; the spec requires a local database (C5).
+> - The data model lacks classes and student lists (FEATURES.md §3.6).
+> - Since the V1 build: keys are bitmasks with one key per set (ADR-010), exams store their sheet
+>   template (ADR-011), and the marking scheme has sections, grade bands and a pass mark. The data
+>   model below shows the older shape; see `lib/data/models/exam.dart` for the current one.
+> - The ML mark classifier (TFLite) is planned for Version 2, not built.
 
 ## Architecture
 
@@ -67,9 +77,8 @@ teacher tap a bubble to correct a reading before saving.
 Printed-template OMR is a constrained problem: geometry is known exactly, so the hard parts
 are page localisation and robust fill decisions under bad lighting. Classical CV with
 per-sheet adaptive statistics is deterministic, fast on low-end phones, works offline, adds
-no model download, and is easy to test. A TFLite bubble classifier is on the roadmap
-(M4) as an optional second opinion for low-confidence bubbles, trained on bubble crops
-collected from corrected reviews.
+no model download, and is easy to test. FEATURES.md puts a small on-device TFLite mark
+classifier (filled / empty / erased) in Version 2.
 
 ## Data model
 
@@ -91,10 +100,12 @@ StudentResult {
 Scores are **computed** from `answers` + the exam's current key, never stored, so editing a
 key regrades everyone instantly.
 
-Persistence: JSON in `shared_preferences` (works on every platform incl. web). Move to
-SQLite (drift) if data grows past a few thousand results — see ROADMAP M3.
+Persistence (current): JSON in `shared_preferences`. FEATURES.md §3.6 requires a local
+database for all results. The choice of database is pending (PROGRESS C5).
 
 ## Error handling
 Engine throws `OmrException` with a user-facing message ("Could not find all four corner
 squares — keep the whole sheet in frame"). The UI shows it with a retake button. No silent
-failures: unreadable rows are flagged, never guessed.
+failures: unreadable rows are flagged, never guessed. Quality problems (cut-off corners, blur,
+glare; ADR-013) use their own error codes so the UI offers "Retake". A PDF import lists the pages
+it couldn't read and lets the teacher check the rest.

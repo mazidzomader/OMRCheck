@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/csv_export.dart';
+import '../../data/results_pdf.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
 import '../../data/models/exam.dart';
+import '../../core/omr/sheet_config.dart';
 import '../../data/models/student_result.dart';
 import '../scan_flow.dart';
 import '../share_util.dart';
@@ -53,16 +55,31 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
         return;
       }
     }
+    ScanSource? source;
     while (mounted) {
       // ignore: use_build_context_synchronously — guarded by the loop's mounted check.
-      final scan = await scanSheet(context, exam.config);
-      if (scan == null || !mounted) return;
-      final next = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => ReviewScreen(exam: exam, scan: scan),
-        ),
-      );
-      if (next != true) return;
+      source ??= await chooseScanSource(context);
+      if (source == null || !mounted) return;
+      // ignore: use_build_context_synchronously — guarded above.
+      final batch = await scanSheets(context, exam.template, source: source);
+      if (batch == null || !mounted) return;
+      final n = batch.results.length;
+      for (var i = 0; i < n; i++) {
+        final last = i == n - 1;
+        final next = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => ReviewScreen(
+              exam: exam,
+              scan: batch.results[i],
+              position: batch.fromPdf ? 'page ${i + 1} of $n' : null,
+              nextLabel: batch.fromPdf ? (last ? 'Save' : 'Save & next page') : null,
+            ),
+          ),
+        );
+        if (next != true || !mounted) return;
+      }
+      // A PDF is finished once every page is checked; photos keep going.
+      if (batch.fromPdf) return;
     }
   }
 
@@ -82,7 +99,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     try {
       await shareTextFile(
         context,
-        fileName: '${safeFileName(exam.name)}_results.csv',
+        fileName: '${safeFileName(exam.displayName)}_results.csv',
         content: buildResultsCsv(exam, results),
         mimeType: 'text/csv',
       );
@@ -91,11 +108,58 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     }
   }
 
+  Future<void> _exportPdf(Exam exam, List<StudentResult> results) async {
+    if (results.isEmpty) {
+      showMessage(context, 'Mark some sheets first.');
+      return;
+    }
+    try {
+      final bytes = await buildResultsPdf(exam, results);
+      if (!mounted) return;
+      await shareBytesFile(
+        context,
+        fileName: '${safeFileName(exam.displayName)}_results.pdf',
+        bytes: bytes,
+        mimeType: 'application/pdf',
+      );
+    } catch (e) {
+      if (mounted) showMessage(context, 'Could not export: $e');
+    }
+  }
+
+  Future<void> _showExport(Exam exam, List<StudentResult> results) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.table_view_outlined),
+              title: const Text('CSV'),
+              subtitle: const Text('Opens in Excel or Google Sheets'),
+              onTap: () => Navigator.pop(context, 'csv'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('PDF'),
+              subtitle: const Text('Printable results list'),
+              onTap: () => Navigator.pop(context, 'pdf'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'csv') await _export(exam, results);
+    if (choice == 'pdf') await _exportPdf(exam, results);
+  }
+
   Future<void> _delete(Exam exam) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete "${exam.name}"?'),
+        title: Text('Delete "${exam.displayName}"?'),
         content: const Text('The exam, its answer key and all scanned results will be removed.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -121,7 +185,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     final stats = ExamStats.of(exam, results);
     final t = Theme.of(context);
 
-    final graded = [for (final r in results) (r, exam.gradeAnswers(r.answers))];
+    final graded = [for (final r in results) (r, exam.gradeAnswers(r.answers, setIndex: r.setIndex))];
     final q = _query.trim().toLowerCase();
     final shown =
         graded
@@ -140,7 +204,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(exam.name),
+        title: Text(exam.displayName),
         actions: [
           IconButton(tooltip: 'Edit exam & key', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(exam)),
           PopupMenuButton<String>(
@@ -150,6 +214,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                 context,
               ).push(MaterialPageRoute(builder: (_) => AnalysisScreen(examId: exam.id))),
               'export' => _export(exam, results),
+              'exportPdf' => _exportPdf(exam, results),
               'delete' => _delete(exam),
               _ => null,
             },
@@ -165,6 +230,10 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               PopupMenuItem(
                 value: 'export',
                 child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Export CSV')),
+              ),
+              PopupMenuItem(
+                value: 'exportPdf',
+                child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Export PDF')),
               ),
               PopupMenuItem(
                 value: 'delete',
@@ -195,7 +264,11 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                     color: context.status.review.withValues(alpha: 0.12),
                     child: ListTile(
                       leading: Icon(Icons.key_outlined, color: context.status.review),
-                      title: Text('Answer key: ${exam.keysSet} of ${exam.config.questionCount} set'),
+                      title: Text(
+                        exam.hasSets
+                            ? 'Answer keys incomplete for some sets'
+                            : 'Answer key: ${exam.keysSet} of ${exam.config.questionCount} set',
+                      ),
                       subtitle: const Text('Tap to finish the key, or scan a master sheet'),
                       onTap: () => _edit(exam, focusKey: true),
                     ),
@@ -215,9 +288,9 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _export(exam, results),
+                        onPressed: () => _showExport(exam, results),
                         icon: const Icon(Icons.ios_share),
-                        label: const Text('Export CSV'),
+                        label: const Text('Export'),
                       ),
                     ),
                   ],
@@ -297,7 +370,11 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                       subtitle: Text(
                         [
                           if (r.studentName.isNotEmpty) r.studentName,
-                          '${g.correct} right · ${g.wrong + g.multiple} wrong · ${g.blank} blank',
+                          [
+                            if (r.setIndex != null && exam.hasSets) 'Set ${setLabels[r.setIndex!]}',
+                            if (g.grade.isNotEmpty) '${g.grade} · ${g.passed ? 'Pass' : 'Fail'}',
+                            '${g.correct} right · ${g.wrong + g.multiple} wrong · ${g.blank} blank',
+                          ].join(' · '),
                         ].join('\n'),
                       ),
                       isThreeLine: r.studentName.isNotEmpty,
@@ -336,6 +413,14 @@ class _StatsRow extends StatelessWidget {
       StatTile(label: 'Highest', value: v(stats.highest), icon: Icons.arrow_upward, color: context.status.correct),
       StatTile(label: 'Lowest', value: v(stats.lowest), icon: Icons.arrow_downward, color: context.status.wrong),
     ];
+    final pass = Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: StatTile(
+        label: 'Pass rate',
+        value: has ? '${stats.passRate.round()}%  (${stats.passCount} of ${stats.count})' : '–',
+        icon: Icons.task_alt,
+      ),
+    );
     Widget row(List<Widget> items) => Row(
       children: [
         for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: items[i])],
@@ -343,9 +428,14 @@ class _StatsRow extends StatelessWidget {
     );
     // Four tiles fit side by side only on wider screens; phones get a 2×2 grid.
     return LayoutBuilder(
-      builder: (context, c) => c.maxWidth >= 560
-          ? row(tiles)
-          : Column(children: [row(tiles.sublist(0, 2)), const SizedBox(height: 8), row(tiles.sublist(2))]),
+      builder: (context, c) => Column(
+        children: [
+          if (c.maxWidth >= 560)
+            row(tiles)
+          else ...[row(tiles.sublist(0, 2)), const SizedBox(height: 8), row(tiles.sublist(2))],
+          pass,
+        ],
+      ),
     );
   }
 }

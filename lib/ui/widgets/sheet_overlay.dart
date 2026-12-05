@@ -6,7 +6,7 @@ import '../../core/grading/answer_codes.dart';
 import '../../core/omr/sheet_layout.dart';
 import '../theme/app_theme.dart';
 
-typedef BubbleTap = void Function({required bool isId, required int group, required int index});
+typedef BubbleTap = void Function({required BubbleKind kind, required int group, required int index});
 
 /// The flattened sheet photo with the engine's reading drawn on top.
 /// Pinch to zoom; tap a bubble to change the reading.
@@ -17,6 +17,7 @@ class SheetOverlay extends StatelessWidget {
     required this.imageJpg,
     required this.answers,
     required this.idDigits,
+    this.setIndex,
     this.answerKey,
     this.flaggedQuestions = const {},
     this.flaggedIdDigits = const {},
@@ -28,6 +29,11 @@ class SheetOverlay extends StatelessWidget {
   final Uint8List imageJpg;
   final List<int> answers;
   final List<int?> idDigits;
+
+  /// Set code read or chosen (0–3), null when unknown or absent.
+  final int? setIndex;
+
+  /// Key bitmasks for the student's set (answer_codes.dart).
   final List<int>? answerKey;
   final Set<int> flaggedQuestions;
   final Set<int> flaggedIdDigits;
@@ -52,7 +58,7 @@ class SheetOverlay extends StatelessWidget {
                     ? null
                     : (d) {
                         final hit = layout.hitTest(MmPoint(d.localPosition.dx / scale, d.localPosition.dy / scale));
-                        if (hit != null) onTap!(isId: hit.isId, group: hit.group, index: hit.index);
+                        if (hit != null) onTap!(kind: hit.kind, group: hit.group, index: hit.index);
                       },
                 child: Stack(
                   fit: StackFit.expand,
@@ -63,6 +69,7 @@ class SheetOverlay extends StatelessWidget {
                         layout: layout,
                         answers: answers,
                         idDigits: idDigits,
+                        setIndex: setIndex,
                         answerKey: answerKey,
                         flaggedQuestions: flaggedQuestions,
                         flaggedIdDigits: flaggedIdDigits,
@@ -87,6 +94,7 @@ class _OverlayPainter extends CustomPainter {
     required this.layout,
     required this.answers,
     required this.idDigits,
+    required this.setIndex,
     required this.answerKey,
     required this.flaggedQuestions,
     required this.flaggedIdDigits,
@@ -98,6 +106,7 @@ class _OverlayPainter extends CustomPainter {
   final SheetLayout layout;
   final List<int> answers;
   final List<int?> idDigits;
+  final int? setIndex;
   final List<int>? answerKey;
   final Set<int> flaggedQuestions;
   final Set<int> flaggedIdDigits;
@@ -139,12 +148,15 @@ class _OverlayPainter extends CustomPainter {
           if (markedBubbles.contains((q, o))) canvas.drawCircle(at(row[o]), r, fill(colors.review));
         }
       } else if (a >= 0 && a < row.length) {
-        final c = k == keyUnset ? primary : (a == k ? colors.correct : colors.wrong);
+        final c = k <= keyUnset ? primary : (keyAccepts(k, a) ? colors.correct : colors.wrong);
         canvas.drawCircle(at(row[a]), r, fill(c));
         canvas.drawCircle(at(row[a]), r * 1.25, ring(c));
       }
-      if (k != keyUnset && k != a && k < row.length) {
-        canvas.drawCircle(at(row[k]), r * 1.25, ring(colors.correct, 2));
+      // Show the correct answer(s) where the student didn't mark them.
+      if (!keyAccepts(k, a)) {
+        for (final o in acceptedOptions(k)) {
+          if (o < row.length) canvas.drawCircle(at(row[o]), r * 1.25, ring(colors.correct, 2));
+        }
       }
     }
 
@@ -167,6 +179,31 @@ class _OverlayPainter extends CustomPainter {
         canvas.drawCircle(at(col[v]), r, fill(primary));
         canvas.drawCircle(at(col[v]), r * 1.25, ring(primary));
       }
+    }
+    _paintSet(canvas, s, r);
+  }
+
+  void _paintSet(Canvas canvas, double s, double r) {
+    final bubbles = layout.setBubbles;
+    if (bubbles.isEmpty) return;
+    Offset at(MmPoint p) => Offset(p.x * s, p.y * s);
+    final c = setIndex == null ? colors.review : primary;
+    if (setIndex == null) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(
+          at(bubbles.first).dx - r * 1.6,
+          at(bubbles.first).dy - r * 1.5,
+          at(bubbles.last).dx + r * 1.6,
+          at(bubbles.last).dy + r * 1.5,
+          Radius.circular(r),
+        ),
+        Paint()
+          ..color = c
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+    } else if (setIndex! < bubbles.length) {
+      canvas.drawCircle(at(bubbles[setIndex!]), r, Paint()..color = c.withValues(alpha: 0.55));
     }
   }
 

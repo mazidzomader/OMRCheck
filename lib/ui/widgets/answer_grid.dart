@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/grading/answer_codes.dart';
 import '../../core/grading/grader.dart';
 import '../../core/omr/sheet_config.dart';
 import '../theme/app_theme.dart';
@@ -31,6 +32,7 @@ class AnswerGrid extends StatelessWidget {
   final Set<int> flagged;
   final List<int>? keyForHint;
 
+  /// [keyForHint] entries are key bitmasks (answer_codes.dart).
   /// Value representing "multiple marked" (rendered with a warning).
   final int? multipleValue;
   final bool shrinkWrap;
@@ -93,7 +95,7 @@ class AnswerGrid extends StatelessWidget {
     final t = Theme.of(context);
     final s = context.status;
     final selected = values[q] == o;
-    final isKeyHint = keyForHint != null && keyForHint![q] == o && !selected;
+    final isKeyHint = keyForHint != null && keyAccepts(keyForHint![q], o) && !selected;
     final outcome = outcomes?[q];
     final fill = !selected
         ? Colors.transparent

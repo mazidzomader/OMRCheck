@@ -15,7 +15,7 @@ Future<Uint8List> buildSheetPdf({
   int copies = 1,
 }) async {
   final sheetLayout = SheetLayout(config);
-  final doc = pw.Document(title: title, creator: 'OMRCheck');
+  final doc = pw.Document(title: title.isEmpty ? 'Answer sheet' : title, creator: 'OMRCheck');
   for (var i = 0; i < copies; i++) {
     doc.addPage(
       pw.Page(
@@ -86,7 +86,7 @@ class _SheetPage extends pw.StatelessWidget {
       for (final m in SheetLayout.markerCenters) _box(m.x, m.y, SheetLayout.markerSize),
       _box(SheetLayout.orientationCenter.x, SheetLayout.orientationCenter.y, SheetLayout.orientationSize),
 
-      // Header.
+      // Header (title optional, FEATURES.md §3.1).
       _at(
         22,
         21,
@@ -94,7 +94,7 @@ class _SheetPage extends pw.StatelessWidget {
           width: mm(166),
           child: pw.Column(
             children: [
-              pw.Text(title, style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+              if (title.isNotEmpty) pw.Text(title, style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
               if (subtitle.isNotEmpty)
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 2),
@@ -104,11 +104,32 @@ class _SheetPage extends pw.StatelessWidget {
           ),
         ),
       ),
-      _at(22, 38, pw.Text('Name', style: const pw.TextStyle(fontSize: 8))),
-      _line(32, 41.5, 90),
-      _at(128, 38, pw.Text('Class / Section', style: const pw.TextStyle(fontSize: 8))),
-      _line(152, 41.5, 36),
+      // Optional write-in fields (not read by the scanner).
+      if (c.showName) ...[
+        _at(22, 38, pw.Text('Name', style: const pw.TextStyle(fontSize: 8))),
+        _line(32, 41.5, c.showDate ? 104 : 156),
+      ],
+      if (c.showDate) ...[
+        _at(c.showName ? 142 : 22, 38, pw.Text('Date', style: const pw.TextStyle(fontSize: 8))),
+        _line(c.showName ? 151 : 31, 41.5, 37),
+      ],
     ];
+
+    // Set / version code row.
+    if (c.hasSetCode) {
+      children.add(
+        _at(
+          sheetLayout.setLabelLeft,
+          sheetLayout.setRowY - 1.6,
+          pw.Text('Set code', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+        ),
+      );
+      for (var i = 0; i < sheetLayout.setBubbles.length; i++) {
+        final b = sheetLayout.setBubbles[i];
+        children.add(_bubble(b));
+        children.add(_centeredText(b.x, b.y - SheetLayout.pitch, setLabels[i], size: 7, width: 5));
+      }
+    }
 
     // ID block.
     if (c.hasIdBlock) {
@@ -231,6 +252,7 @@ class _SheetPage extends pw.StatelessWidget {
         _li('Fill the circle completely. Mark only one answer per question.', style),
         if (sheetLayout.config.hasIdBlock)
           _li('Write your roll in the boxes and fill one circle in each column.', style),
+        if (sheetLayout.config.hasSetCode) _li('Fill the circle for the set code on your question paper.', style),
         _li('Do not make any marks near the black corner squares.', style),
         pw.SizedBox(height: 4),
         pw.Row(
