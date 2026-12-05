@@ -8,6 +8,7 @@ import '../core/omr/omr_engine.dart';
 import '../core/omr/omr_exception.dart';
 import '../core/omr/scan_result.dart';
 import '../core/omr/sheet_layout.dart';
+import 'screens/camera_scan_screen.dart';
 
 enum ScanSource { camera, gallery, pdf }
 
@@ -87,7 +88,19 @@ Future<ScanBatch?> scanSheets(BuildContext context, SheetTemplate template, {Sca
   return source == ScanSource.pdf ? _importPdf(context, template) : _scanPhoto(context, template, source);
 }
 
+/// Live camera with auto-capture runs on Android and iOS; elsewhere, or if it
+/// can't start, the system camera / file picker is used.
+bool get liveCameraSupported =>
+    !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
 Future<ScanBatch?> _scanPhoto(BuildContext context, SheetTemplate template, ScanSource source) async {
+  if (source == ScanSource.camera && liveCameraSupported) {
+    final live = await Navigator.of(context).push<CameraScanResult>(
+      MaterialPageRoute(builder: (_) => const CameraScanScreen()),
+    );
+    if (live == null || !context.mounted) return null;
+    if (live.bytes != null) return _read(context, template, live.bytes!, source);
+  }
   final XFile? file;
   try {
     file = await ImagePicker().pickImage(
@@ -105,7 +118,10 @@ Future<ScanBatch?> _scanPhoto(BuildContext context, SheetTemplate template, Scan
 
   final bytes = await file.readAsBytes();
   if (!context.mounted) return null;
+  return _read(context, template, bytes, source);
+}
 
+Future<ScanBatch?> _read(BuildContext context, SheetTemplate template, Uint8List bytes, ScanSource source) async {
   final progress = _Progress.show(context, 'Reading sheet…');
   ScanResult? result;
   OmrException? omrError;
