@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
 import '../../data/models/exam.dart';
+import '../backup_flow.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'about_screen.dart';
@@ -40,6 +41,24 @@ class HomeScreen extends StatelessWidget {
             tooltip: 'How it works',
             icon: const Icon(Icons.info_outline),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) => switch (v) {
+              'backup' => backUpData(context),
+              'restore' => restoreData(context),
+              _ => null,
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'backup',
+                child: ListTile(leading: Icon(Icons.save_alt), title: Text('Back up data')),
+              ),
+              PopupMenuItem(
+                value: 'restore',
+                child: ListTile(leading: Icon(Icons.restore), title: Text('Restore from backup')),
+              ),
+            ],
           ),
         ],
       ),
