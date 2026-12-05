@@ -126,15 +126,29 @@ Exams (register of exams)
 | Marking (scan) | Plain instructions (3 lines, no icons in tinted boxes); camera / choose photo. |
 | Check & save | Flattened sheet with outcome marks drawn like a teacher's pen (red ✕ / green ✓ ring); score in serif at top; flagged rows listed below with "Check" label. |
 | Student result | Roll + name (serif), score, answer table: Q · Marked · Key · ✓/✕. |
-| Question analysis | Simple bar rows in ink; red-pen highlight for questions most students got wrong. |
+| Question analysis | Simple bar rows in ink; red-pen highlight for questions most students got wrong. (Item analysis is Version 2 in FEATURES.md.) |
+
+Screens that FEATURES.md requires and that the map above doesn't yet cover. Each follows the
+same rules:
+- **Sheet generator** (V1): inputs on top, a **live preview of the exact A4 sheet** below that
+  updates as inputs change, "Max N questions" shown beside the question field, and a Generate
+  button disabled until the input is valid.
+- **Scan** (V1): live camera with a sheet outline and auto-capture, plus "Choose photo" and
+  "Import PDF". Quality problems (blur, cut-off corners, glare) show one plain sentence and a
+  Retake button.
+- **Set code** (V1): the detected set (A–D) is shown beside the roll on Check & save.
+- **Batch mode** (V2): a quiet running counter ("12 marked") in the scan view.
+- **Classes and student lists** (version not yet assigned): a register per class; a missing-student
+  list in the same row style.
 
 ## Language & tone
 - Use teachers' words: **mark sheets**, **answer key**, **roll**, **marks**, **class**, **section**.
-  Avoid "scan results", "AI", "insights" and "magic".
+  Avoid "scan results", "AI", "smart" and "magic". The Version 3 class-insights feature gets a
+  plain label such as "Class summary in words".
 - Short, plain and respectful. Tell them what to do: "Couldn't find the four corner squares. Keep the
   whole sheet in the photo and avoid shadows."
 - Numbers over adjectives: "3 answers need checking", not "Some answers may be unclear!".
-- English first; Bangla (bn) planned with identical tone.
+- English and Bangla interface (FEATURES.md, Version 2) with identical tone.
 
 ## Accessibility
 - Touch targets ≥ 48 dp; text scales to 200% without clipping.

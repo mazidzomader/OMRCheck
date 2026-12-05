@@ -15,8 +15,11 @@ Plugin builds need symlinks: Settings → System → For developers → **Develo
 ## Emulators
 | AVD | Image | Purpose |
 |---|---|---|
-| `OMR_API24_Min` | `system-images;android-24;google_apis;x86_64` | Minimum supported Android (7.0) |
+| `OMR_API24_Min` | `system-images;android-24;google_apis;x86_64` | Android 7.0. Below the spec minimum |
 | `OMR_API36_Dev` | `system-images;android-36;google_apis_playstore;x86_64` | Daily development |
+
+FEATURES.md sets the minimum at **Android 8.0 (API 26)**. No API 26 emulator exists yet; whether
+to add one (and raise `minSdk`) is pending the user's decision (PROGRESS C1).
 
 Create (already done by the agent; for reference):
 ```powershell

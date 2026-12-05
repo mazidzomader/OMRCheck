@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/grading/answer_codes.dart';
+import '../../core/omr/sheet_config.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
 import '../theme/app_theme.dart';
@@ -76,7 +77,7 @@ class ResultDetailScreen extends StatelessWidget {
     final matches = repo.resultsFor(examId).where((r) => r.id == resultId);
     if (exam == null || matches.isEmpty) return const Scaffold(body: SizedBox.shrink());
     final r = matches.first;
-    final g = exam.gradeAnswers(r.answers);
+    final g = exam.gradeAnswers(r.answers, setIndex: r.setIndex);
     final t = Theme.of(context);
     final s = context.status;
 
@@ -115,7 +116,9 @@ class ResultDetailScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 6),
                         child: Text(
-                          '/ ${formatScore(g.maxScore)}  ·  ${g.percent.toStringAsFixed(1)}%',
+                          '/ ${formatScore(g.maxScore)}  ·  ${g.percent.toStringAsFixed(1)}%'
+                          '${g.grade.isEmpty ? '' : '  ·  ${g.grade} · ${g.passed ? 'Pass' : 'Fail'}'}'
+                          '${exam.hasSets && r.setIndex != null ? '  ·  Set ${setLabels[r.setIndex!]}' : ''}',
                           style: t.textTheme.titleMedium,
                         ),
                       ),
@@ -143,7 +146,7 @@ class ResultDetailScreen extends StatelessWidget {
               optionCount: exam.config.optionCount,
               values: r.answers,
               outcomes: g.outcomes,
-              keyForHint: exam.answerKey,
+              keyForHint: exam.keyFor(r.setIndex),
               multipleValue: answerMultiple,
               onChanged: (q, v) {
                 final answers = [...r.answers]..[q] = v < 0 ? answerBlank : v;

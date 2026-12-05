@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/grading/answer_codes.dart';
 import '../../core/omr/fill_classifier.dart';
 import '../../core/omr/scan_result.dart';
+import '../../core/omr/sheet_config.dart';
 import '../../core/omr/sheet_layout.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
@@ -17,10 +18,16 @@ import '../widgets/sheet_overlay.dart';
 /// Shows what the engine read, lets the teacher fix it, and saves the result.
 /// Pops with `true` when the teacher wants to scan the next sheet.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.exam, required this.scan});
+  const ReviewScreen({super.key, required this.exam, required this.scan, this.position, this.nextLabel});
 
   final Exam exam;
   final ScanResult scan;
+
+  /// "Page 2 of 5" when checking a PDF import.
+  final String? position;
+
+  /// Label of the main button; defaults to "Save & scan next".
+  final String? nextLabel;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -30,6 +37,7 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
   late final SheetLayout _layout = SheetLayout(widget.scan.config);
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late List<int> _answers = widget.scan.answers;
+  late int? _set = widget.scan.setIndex;
   late List<int?> _id = [for (final d in widget.scan.idDigits) d.status == ReadStatus.single ? d.selected : null];
   late final TextEditingController _idText = TextEditingController(text: _idString);
   final _name = TextEditingController();
@@ -67,8 +75,13 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
     });
   }
 
-  void _onBubbleTap({required bool isId, required int group, required int index}) {
-    if (isId) {
+  void _onBubbleTap({required BubbleKind kind, required int group, required int index}) {
+    if (kind == BubbleKind.set) {
+      setState(() {
+        _set = index;
+        _edited = true;
+      });
+    } else if (kind == BubbleKind.id) {
       setState(() {
         _id = [..._id]..[group] = _id[group] == index ? null : index;
         _flaggedId = {..._flaggedId}..remove(group);
@@ -100,6 +113,14 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
       );
       if (go != true) return;
     }
+    if (widget.exam.hasSets && _set == null) {
+      await _confirm(
+        'Set code not read',
+        'Choose the set (A–D) written on this sheet so the right answer key is used.',
+        'OK',
+      );
+      return;
+    }
     final existing = repo.resultWithStudentId(widget.exam.id, studentId);
     if (existing != null) {
       final go = await _confirm(
@@ -116,16 +137,17 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
       studentId: studentId,
       studentName: _name.text.trim(),
       answers: _answers,
+      setIndex: widget.exam.hasSets ? _set : null,
       scannedAt: DateTime.now(),
       edited: _edited,
     );
     await repo.upsertResult(result);
     if (!mounted) return;
-    final g = widget.exam.gradeAnswers(_answers);
+    final g = widget.exam.gradeAnswers(_answers, setIndex: _set);
     showMessage(
       context,
       'Saved ${studentId.isEmpty ? 'result' : studentId}: '
-      '${formatScore(g.score)}/${formatScore(g.maxScore)}',
+      '${formatScore(g.score)}/${formatScore(g.maxScore)}${g.grade.isEmpty ? '' : ', ${g.grade}'}',
     );
     Navigator.of(context).pop(scanNext);
   }
@@ -151,9 +173,10 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final exam = widget.exam;
-    final g = exam.gradeAnswers(_answers);
+    final g = exam.gradeAnswers(_answers, setIndex: _set);
+    final key = exam.keyFor(_set);
     final s = context.status;
-    final needsAttention = _flagged.length + _flaggedId.length;
+    final needsAttention = _flagged.length + _flaggedId.length + (exam.hasSets && _set == null ? 1 : 0);
 
     return PopScope(
       canPop: false,
@@ -163,7 +186,7 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Check & save'),
+          title: Text(widget.position == null ? 'Check & save' : 'Check & save · ${widget.position}'),
           bottom: TabBar(
             controller: _tabs,
             tabs: const [
@@ -193,6 +216,14 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
                         padding: const EdgeInsets.only(left: 4, bottom: 6),
                         child: Text('/ ${formatScore(g.maxScore)}', style: t.textTheme.titleMedium),
                       ),
+                      if (g.grade.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, bottom: 6),
+                          child: Text(
+                            '${g.grade} · ${g.passed ? 'Pass' : 'Fail'}',
+                            style: t.textTheme.titleMedium?.copyWith(color: g.passed ? null : s.wrong),
+                          ),
+                        ),
                       const Spacer(),
                       Wrap(
                         spacing: 6,
@@ -220,6 +251,35 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
                               style: t.textTheme.bodySmall?.copyWith(color: s.review),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  if (exam.hasSets)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Row(
+                        children: [
+                          Text('Set', style: t.textTheme.labelLarge),
+                          const SizedBox(width: 12),
+                          SegmentedButton<int>(
+                            emptySelectionAllowed: true,
+                            showSelectedIcon: false,
+                            segments: [
+                              for (var i = 0; i < SheetConfig.setCount; i++)
+                                ButtonSegment(value: i, label: Text(setLabels[i])),
+                            ],
+                            selected: {?_set},
+                            onSelectionChanged: (v) => setState(() {
+                              _set = v.isEmpty ? _set : v.first;
+                              _edited = true;
+                            }),
+                          ),
+                          if (_set == null) ...[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text('Not read', style: t.textTheme.bodySmall?.copyWith(color: s.review)),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -270,7 +330,8 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
                       imageJpg: widget.scan.sheetImageJpg,
                       answers: _answers,
                       idDigits: _id,
-                      answerKey: exam.answerKey,
+                      setIndex: _set,
+                      answerKey: key,
                       flaggedQuestions: _flagged,
                       flaggedIdDigits: _flaggedId,
                       markedBubbles: _marked,
@@ -283,7 +344,7 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
                     values: _answers,
                     outcomes: g.outcomes,
                     flagged: _flagged,
-                    keyForHint: exam.answerKey,
+                    keyForHint: key,
                     multipleValue: answerMultiple,
                     onChanged: _setAnswer,
                   ),
@@ -309,7 +370,7 @@ class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderSt
                   child: FilledButton.icon(
                     onPressed: _saving ? null : () => _save(scanNext: true),
                     icon: const Icon(Icons.document_scanner),
-                    label: const Text('Save & scan next'),
+                    label: Text(widget.nextLabel ?? 'Save & scan next'),
                   ),
                 ),
               ],

@@ -99,7 +99,7 @@ class _ExamCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(exam.name, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(exam.displayName, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                     if (exam.subtitle.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

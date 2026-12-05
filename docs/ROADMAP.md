@@ -1,36 +1,33 @@
 # Roadmap
 
-## M0 — Environment ✔ (mostly)
-Flutter, Android SDK, emulators (API 24 minimum, API 36 dev), scaffold, docs.
+Mirrors `docs/FEATURES.md` §5 (the source of truth). Status of each item is in `docs/PROGRESS.md`.
 
-## M1 — OMR engine
-Pure-Dart pipeline: marker detection, orientation, perspective warp, adaptive fill
-classification, ID decoding, grading. Synthetic-sheet test suite with ≥ 99.5 % bubble
-accuracy across rotation/perspective/noise/lighting variations.
+## Version 1 (MVP)
+- Sheet generator with the one-page limit (title, questions, options 2–5, roll/ID 0–10,
+  set code A–D, optional name/date, live preview, capped input with a disabled Generate button)
+- Camera, gallery and PDF scan
+- Bubble, roll/ID and set code reading
+- Answer key and marking scheme
+- Annotated result and manual override
+- Local storage, CSV and PDF export
 
-## M2 — App MVP
-Exams, answer keys, printable sheets, camera scan, review with tap-to-correct, results,
-CSV export, scan-key-from-master-sheet.
+## Version 2
+- Batch mode, item analysis, backup and restore
+- ML mark classifier (small on-device TFLite model)
+- Bangla and English localisation
+- Support for existing board sheets through a template builder
 
-## M3 — Product polish
-- Design refresh to the "Ink & Paper" identity (`docs/UI_GUIDE.md`, ADR-008).
-- Live camera viewfinder with real-time corner-marker detection and auto-capture when
-  the sheet is steady and fully in frame.
-- Batch mode: continuous scanning, duplicate-ID warning.
-- Multiple sets (A/B/C/D question sets) with a set-code bubble row.
-- Per-question analytics (difficulty, most chosen wrong option), score histogram.
-- PDF result report per exam; per-student result slip.
-- Bangla UI localisation (bn) + English; Bangla digits option.
-- SQLite (drift) storage, backup/restore to file.
-- App icon, splash screen, onboarding.
+## Version 3
+- Handwriting reading (student name and ID), on-device model
+- Desktop polish
+- Smart insights (plain-language class performance, on-device)
 
-## M4 — AI enhancements
-- On-device TFLite bubble classifier as second opinion on low-confidence bubbles,
-  trained on crops collected from teacher corrections (opt-in, local only).
-- Support for third-party/board OMR layouts via a template editor (define markers and
-  bubble grid on a sample photo).
-- Handwritten name/roll OCR from the header (ML Kit text recognition on mobile).
+## Not yet placed in a version
+These FEATURES.md §3 items await the user's placement: review queue; classes, student lists,
+roster import, missing-student list; pass rate; score distribution chart; Excel export; report
+card PDF; onboarding; app lock; low-end device mode; the "Ink & Paper" design refresh.
 
-## M5 — Release
-Play Store listing, signing, crash reporting (opt-in), privacy policy, iOS TestFlight,
-web build on static hosting.
+## Open decisions (FEATURES.md §6)
+1. Confirm limits after a print test.
+2. V1: own sheets only, or board sheets too?
+3. Grading scale and pass mark defaults.

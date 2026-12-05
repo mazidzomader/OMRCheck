@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/grading/answer_codes.dart';
 import '../../core/omr/sheet_config.dart';
+import '../../data/csv_export.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
 import '../theme/app_theme.dart';
@@ -37,7 +38,7 @@ class AnalysisScreen extends StatelessWidget {
     // Score histogram in 10 buckets of percentage.
     final buckets = List<int>.filled(10, 0);
     for (final r in results) {
-      final p = exam.gradeAnswers(r.answers).percent.clamp(0, 100);
+      final p = exam.gradeAnswers(r.answers, setIndex: r.setIndex).percent.clamp(0, 100);
       buckets[(p / 10).floor().clamp(0, 9)]++;
     }
     final maxBucket = buckets.reduce((a, b) => a > b ? a : b);
@@ -102,7 +103,7 @@ class AnalysisScreen extends StatelessWidget {
                         children: [
                           Text('Q${q + 1}', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                           const SizedBox(width: 8),
-                          Text('Answer ${optionLabels[exam.answerKey[q]]}', style: t.textTheme.bodySmall),
+                          if (!exam.hasSets) Text('Answer ${keyLabel(exam.keys[0][q])}', style: t.textTheme.bodySmall),
                           const Spacer(),
                           Text(
                             '${(stats.questionCorrectRate[q]! * 100).round()}% correct',
@@ -117,7 +118,9 @@ class AnalysisScreen extends StatelessWidget {
                       _OptionBar(
                         counts: stats.optionCounts[q],
                         total: results.length,
-                        correct: exam.answerKey[q] == keyUnset ? null : exam.answerKey[q],
+                        correct: exam.hasSets || acceptedOptions(exam.keys[0][q]).isEmpty
+                            ? null
+                            : acceptedOptions(exam.keys[0][q]).first,
                       ),
                     ],
                   ),

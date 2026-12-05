@@ -14,6 +14,7 @@ GrayImage renderSheet(
   SheetLayout layout, {
   required Map<(int, int), MarkStyle> questionMarks,
   Map<(int, int), MarkStyle> idMarks = const {},
+  int? setMark,
   double pxPerMm = 6,
   int seed = 1,
 }) {
@@ -80,6 +81,7 @@ GrayImage renderSheet(
 
   questionMarks.forEach((k, style) => mark(layout.questionBubbles[k.$1][k.$2], style));
   idMarks.forEach((k, style) => mark(layout.idBubbles[k.$1][k.$2], style));
+  if (setMark != null) mark(layout.setBubbles[setMark], MarkStyle.full);
   return g;
 }
 

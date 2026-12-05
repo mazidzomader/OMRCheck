@@ -14,9 +14,23 @@ Future<void> shareTextFile(
   required String content,
   required String mimeType,
 }) async {
+  await shareBytesFile(
+    context,
+    fileName: fileName,
+    bytes: Uint8List.fromList(utf8.encode(content)),
+    mimeType: mimeType,
+  );
+}
+
+/// Shares a binary file (PDF etc.) through the system share sheet.
+Future<void> shareBytesFile(
+  BuildContext context, {
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) async {
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-  final bytes = Uint8List.fromList(utf8.encode(content));
   final XFile file;
   if (kIsWeb) {
     file = XFile.fromData(bytes, name: fileName, mimeType: mimeType);

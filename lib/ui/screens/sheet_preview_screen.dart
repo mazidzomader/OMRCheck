@@ -35,7 +35,7 @@ class SheetPreviewScreen extends StatelessWidget {
               canChangePageFormat: false,
               canChangeOrientation: false,
               canDebug: false,
-              pdfFileName: '${safeFileName(exam.name)}_answer_sheet.pdf',
+              pdfFileName: '${safeFileName(exam.displayName)}_answer_sheet.pdf',
             ),
           ),
         ],
