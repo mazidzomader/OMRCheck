@@ -36,7 +36,7 @@ answer key, without rescanning".
 Results store raw answers; scores are derived from the current key.
 
 ## ADR-007 — shared_preferences JSON storage for MVP
-**Status:** under review (FEATURES.md §3.6 requires a local database for all results; see PROGRESS C5)
+**Status:** superseded by ADR-014 (2026-12-05)
 Works on all platforms with zero setup.
 
 ## ADR-008 — "Ink & Paper" visual identity for teachers
@@ -74,3 +74,22 @@ picks the PDF. No network, no new native image library.
 After flattening, the engine measures how visible each bubble's printed outline is. If more than
 20% of unfilled bubbles have no visible outline, the photo is rejected as blurred (or glare when
 those areas are washed out). Cut-off corners are caught by marker detection.
+
+## ADR-014 — SQLite database for exams and results
+**Status:** accepted (2026-12-05). Supersedes ADR-007.
+`sqflite`, file `omrcheck.db`. Tables `exams(id, created_at, data)` and
+`results(id, exam_id, student_id, scanned_at, data)` with an index on `exam_id`; `data` holds the
+model JSON so models can grow without schema migrations. Every change writes only the rows it
+touches (the old store rewrote one blob, so a failed read followed by a save could wipe
+everything). On first launch, data under the old shared_preferences key is moved into the
+database and kept under `omrcheck.data.v1.migrated`. Desktop support (sqflite_common_ffi) is not
+added yet: Android first.
+
+## ADR-015 — Backup file format `.omrcheck`
+**Status:** accepted (2026-12-05)
+UTF-8 JSON: `{ "format": "omrcheck-backup", "formatVersion": 1, "createdAt", "exams": [...],
+"results": [...] }`, using the same model JSON as the database, so it carries keys, sheet layout
+templates and marking settings. Exported through the system share sheet; imported with the file
+picker (any file type, because Android doesn't know `.omrcheck`; content is validated). Backups from
+a newer format version are refused with an "update the app" message. Restore offers Replace (exact
+copy) or Add (merge by id; backup wins).

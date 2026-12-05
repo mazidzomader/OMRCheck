@@ -24,7 +24,10 @@ Nothing here is started without the user asking (CLAUDE.md working rules).
 - [!] Limits must be confirmed with a printed prototype (Open decision D1)
 
 ### Camera, gallery and PDF scan (§3.2)
-- [~] Camera: system camera app. No live viewfinder, auto corner detection or auto-capture yet
+- [~] Live camera (`CameraScanScreen`): finds the four corner squares in the live feed about 5 times a
+      second, outlines the sheet, and takes the photo by itself once the sheet has been held steady
+      (`SteadyTracker`, 4 steady detections). Shutter button for manual capture; falls back to the
+      phone's camera app if the live camera can't start. Unit-tested; **not yet verified on a device**
 - [x] Gallery import
 - [x] PDF import: each page rendered on the device (150 dpi) and read as one student; unreadable
       pages are listed by page number; the teacher checks each page in turn ("page 2 of 5")
@@ -51,8 +54,12 @@ Nothing here is started without the user asking (CLAUDE.md working rules).
 - [x] Manual override with live score, grade and pass/fail update
 
 ### Local storage, CSV and PDF export
-- [~] Local storage: JSON in shared_preferences, not a local database (Conflict C5). Older saved
-      exams migrate automatically to the new key format
+- [x] Local database: SQLite (`sqflite`), one row per exam and per result, so a single unreadable
+      record can't wipe the others. Data from earlier versions moves into the database on first launch
+- [x] Backup and restore (requested by the user; FEATURES.md lists it for V2): "Back up data" writes every
+      exam, key and result to one `.omrcheck` file and opens the share sheet (Drive, Gmail, Files…);
+      "Restore from backup" reads it back with **Replace** or **Add** (merge). Verified on the emulator:
+      export via share sheet, restore with Add, data kept after restarting the app
 - [x] Re-grade after a key change without rescanning; duplicate roll warning
 - [x] CSV export (now with set, grade and result columns, one KEY row per set)
 - [x] PDF export of results (summary + one row per student)
@@ -68,14 +75,13 @@ Nothing here is started without the user asking (CLAUDE.md working rules).
 - [ ] Real printed sheet + real phone camera test (needs the user)
 
 ### V1 still open
-- Live camera scan with automatic corner detection and auto-capture (§3.2)
-- Local database instead of shared_preferences (C5, awaiting decision)
+- Verify the live camera auto-capture on the emulator and a real phone (§3.2)
 - minSdk 26 (C1, awaiting decision)
 
 ## Version 2
 - [ ] Batch mode with a running counter
 - [~] Item analysis: a "Question analysis" screen exists (built ahead of plan, Conflict C6)
-- [ ] Backup and restore
+- [x] Backup and restore (built early at the user's request, see V1 storage)
 - [ ] ML mark classifier (TFLite)
 - [ ] Bangla and English localisation
 - [ ] Existing board sheets through a template builder
@@ -105,7 +111,6 @@ Needs the user to place each item in V1/V2/V3:
 | C1 | Min Android 8.0 / API 26 | `minSdk = 24`; emulators are API 24 and 36, none at API 26 |
 | C2 | Android first, desktop later | Project also scaffolded for iOS, web, macOS, Linux |
 | C3 | Corner detection with OpenCV | Pure-Dart computer vision (`package:image`), no OpenCV (ADR-004) |
-| C5 | Local database for all results | shared_preferences JSON (ADR-007) |
 | C6 | "Nothing is built that is not listed" | Built outside the spec/plan: "How it works" screen; Question analysis ahead of V2; unused `camera` dependency |
 
 ## Open decisions (FEATURES.md §6)
@@ -121,6 +126,8 @@ Needs the user to place each item in V1/V2/V3:
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-05 | Results moved to a SQLite database (`sqflite`) with automatic migration; backup/restore via a `.omrcheck` file (Replace or Add). 47 tests green; on the emulator, restart persistence, restore and share-sheet export all verified. |
+| 2026-12-05 | Live camera scan with auto corner detection and auto-capture (`live_detector.dart` + `camera_scan_screen.dart`); 44 tests green, debug APK builds. Not verified on device. During emulator tapping the test exam was deleted (stored data shows no exams; no crash in the log); cause not found yet. Needs investigating. |
 | 2026-12-05 | Docs brought up to date with the V1 build; branched and pushed to GitHub. |
 | 2026-12-05 | Version 1 build (1.5 h): sheet generator to spec (optional title/name/date, set code A–D, 100-question cap, disabled Create, live preview, saved layout template); set code reading; quality check (blur/glare/cut-off) with Retake; PDF import; multiple keys per set, accepted answers, cancelled questions, sections, grade and pass/fail; pass rate; PDF results export. Added `file_picker`. 40 tests green (incl. loading pre-cap exams over 100 questions), round trip 5/5. Not done: live camera auto-capture, database, minSdk 26. |
 | 2026-12-05 | Docs only: saved the user's spec as `docs/FEATURES.md` (source of truth); realigned CLAUDE.md, PROGRESS, ROADMAP, DECISIONS, DESIGN, SHEET_SPEC, TESTING, SETUP, UI_GUIDE and README to it; listed conflicts C1–C6. No code changed. |

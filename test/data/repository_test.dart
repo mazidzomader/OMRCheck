@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omr_check/core/grading/answer_codes.dart';
 import 'package:omr_check/core/omr/sheet_config.dart';
+import 'package:omr_check/data/backup.dart';
 import 'package:omr_check/data/csv_export.dart';
 import 'package:omr_check/data/exam_repository.dart';
 import 'package:omr_check/data/exam_stats.dart';
@@ -73,11 +77,70 @@ void main() {
     expect(repo.resultsFor('e1'), isEmpty);
   });
 
-  test('corrupt storage loads as empty instead of crashing', () async {
-    final repo = ExamRepository(MemoryStore('{not json'));
+  test('saving one record never rewrites or drops the others', () async {
+    final store = MemoryStore();
+    final repo = ExamRepository(store);
     await repo.load();
-    expect(repo.isLoaded, isTrue);
-    expect(repo.exams, isEmpty);
+    await repo.upsertExam(_exam());
+    await repo.upsertResult(_result('r1', '101', [0, 1, 2, 3]));
+    await repo.upsertResult(_result('r2', '102', [0, 0, 0, 0]));
+    await repo.deleteResult('r1');
+    expect(store.results.keys, ['r2']);
+    expect(store.exams.keys, ['e1']);
+  });
+
+  group('backup file', () {
+    Future<ExamRepository> filled() async {
+      final repo = ExamRepository(MemoryStore());
+      await repo.load();
+      await repo.upsertExam(_exam());
+      await repo.upsertResult(_result('r1', '101', [0, 1, 2, 3]));
+      return repo;
+    }
+
+    test('round trip: everything comes back on a fresh install', () async {
+      final bytes = encodeBackup((await filled()).snapshot);
+      final fresh = ExamRepository(MemoryStore());
+      await fresh.load();
+      await fresh.restore(decodeBackup(bytes), replace: true);
+      expect(fresh.exams.single.name, 'Physics, Test "3"');
+      expect(fresh.exams.single.keys, _exam().keys);
+      expect(fresh.exams.single.negativeMark, 0.25);
+      expect(fresh.resultsFor('e1').single.answers, [0, 1, 2, 3]);
+      expect(fresh.exams.single.gradeAnswers([0, 1, 2, 3]).score, 4);
+    });
+
+    test('merge keeps what is on the phone; replace does not', () async {
+      final backup = decodeBackup(encodeBackup((await filled()).snapshot));
+      Future<ExamRepository> phone() async {
+        final repo = ExamRepository(MemoryStore());
+        await repo.load();
+        await repo.upsertExam(Exam.create(id: 'other', name: 'Other', config: const SheetConfig(questionCount: 5)));
+        return repo;
+      }
+
+      final merged = await phone();
+      await merged.restore(backup, replace: false);
+      expect(merged.exams.map((e) => e.id).toSet(), {'e1', 'other'});
+
+      final replaced = await phone();
+      await replaced.restore(backup, replace: true);
+      expect(replaced.exams.map((e) => e.id).toSet(), {'e1'});
+    });
+
+    test('rejects files that are not backups, damaged or from a newer version', () {
+      Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
+      expect(() => decodeBackup(bytes('hello')), throwsA(isA<BackupException>()));
+      expect(() => decodeBackup(bytes('{"format":"something-else"}')), throwsA(isA<BackupException>()));
+      expect(
+        () => decodeBackup(bytes('{"format":"omrcheck-backup","formatVersion":1,"exams":[{"id":1}],"results":[]}')),
+        throwsA(isA<BackupException>()),
+      );
+      expect(
+        () => decodeBackup(bytes('{"format":"omrcheck-backup","formatVersion":99,"exams":[],"results":[]}')),
+        throwsA(isA<BackupException>().having((e) => e.message, 'message', contains('newer version'))),
+      );
+    });
   });
 
   test('stats and CSV', () {

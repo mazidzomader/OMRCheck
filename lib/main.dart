@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'data/exam_repository.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final repo = ExamRepository(SharedPrefsStore())..load();
+  final repo = ExamRepository(await SqliteStore.open());
+  await repo.load();
   runApp(ChangeNotifierProvider.value(value: repo, child: const OmrCheckApp()));
 }

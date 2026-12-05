@@ -8,7 +8,6 @@ Android first (min Android 8.0 / API 26), desktop later.
 > **This document describes the architecture as currently built.** Where it differs from
 > FEATURES.md, FEATURES.md wins. Known gaps:
 > - Detection is pure Dart (`package:image`); the spec names OpenCV (PROGRESS C3).
-> - Storage is shared_preferences JSON; the spec requires a local database (C5).
 > - The data model lacks classes and student lists (FEATURES.md §3.6).
 > - Since the V1 build: keys are bitmasks with one key per set (ADR-010), exams store their sheet
 >   template (ADR-011), and the marking scheme has sections, grade bands and a pass mark. The data
@@ -100,8 +99,9 @@ StudentResult {
 Scores are **computed** from `answers` + the exam's current key, never stored, so editing a
 key regrades everyone instantly.
 
-Persistence (current): JSON in `shared_preferences`. FEATURES.md §3.6 requires a local
-database for all results. The choice of database is pending (PROGRESS C5).
+Persistence: SQLite via `sqflite` (ADR-014), behind the `ResultStore` interface
+(`lib/data/stores.dart`; `MemoryStore` for tests). Backup/restore uses the `.omrcheck` file format
+(ADR-015, `lib/data/backup.dart`, `lib/ui/backup_flow.dart`).
 
 ## Error handling
 Engine throws `OmrException` with a user-facing message ("Could not find all four corner

@@ -1,42 +1,18 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/exam.dart';
 import 'models/student_result.dart';
+import 'stores.dart';
 
-/// Abstract key-value store so the repository can be tested without plugins.
-abstract class JsonStore {
-  Future<String?> read();
-  Future<void> write(String json);
-}
-
-class SharedPrefsStore implements JsonStore {
-  static const _key = 'omrcheck.data.v1';
-
-  @override
-  Future<String?> read() async => (await SharedPreferences.getInstance()).getString(_key);
-
-  @override
-  Future<void> write(String json) async => (await SharedPreferences.getInstance()).setString(_key, json);
-}
-
-class MemoryStore implements JsonStore {
-  MemoryStore([this.value]);
-  String? value;
-  @override
-  Future<String?> read() async => value;
-  @override
-  Future<void> write(String json) async => value = json;
-}
+export 'stores.dart' show MemoryStore, ResultStore, SqliteStore, StoredData;
 
 /// Holds all exams and results in memory and persists every change.
 class ExamRepository extends ChangeNotifier {
   ExamRepository(this._store);
 
-  final JsonStore _store;
+  final ResultStore _store;
   final List<Exam> _exams = [];
   final List<StudentResult> _results = [];
   bool _loaded = false;
@@ -65,32 +41,32 @@ class ExamRepository extends ChangeNotifier {
     return null;
   }
 
+  /// Everything currently held, e.g. for a backup.
+  StoredData get snapshot => StoredData(List.of(_exams), List.of(_results));
+
   Future<void> load() async {
-    final raw = await _store.read();
-    _exams.clear();
-    _results.clear();
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final j = jsonDecode(raw) as Map<String, dynamic>;
-        _exams.addAll((j['exams'] as List).map((e) => Exam.fromJson(e as Map<String, dynamic>)));
-        _results.addAll((j['results'] as List).map((e) => StudentResult.fromJson(e as Map<String, dynamic>)));
-      } catch (e) {
-        debugPrint('OMRCheck: could not read saved data: $e');
-      }
-    }
+    final data = await _store.loadAll();
+    _exams
+      ..clear()
+      ..addAll(data.exams);
+    _results
+      ..clear()
+      ..addAll(data.results);
     _loaded = true;
     notifyListeners();
   }
 
-  Future<void> _save() async {
-    notifyListeners();
-    await _store.write(
-      jsonEncode({
-        'version': 1,
-        'exams': [for (final e in _exams) e.toJson()],
-        'results': [for (final r in _results) r.toJson()],
-      }),
-    );
+  /// Restores a backup, replacing everything or merging into what is here.
+  Future<void> restore(StoredData backup, {required bool replace}) async {
+    final data = replace ? backup : _merge(snapshot, backup);
+    await _store.replaceAll(data);
+    await load();
+  }
+
+  static StoredData _merge(StoredData current, StoredData backup) {
+    final exams = {for (final e in current.exams) e.id: e, for (final e in backup.exams) e.id: e};
+    final results = {for (final r in current.results) r.id: r, for (final r in backup.results) r.id: r};
+    return StoredData(exams.values.toList(), results.values.toList());
   }
 
   static final _rnd = math.Random();
@@ -104,6 +80,7 @@ class ExamRepository extends ChangeNotifier {
       _exams[i] = exam;
       if (old.config.questionCount != exam.config.questionCount) {
         // Keep stored answers aligned with the new question count.
+        final changed = <StudentResult>[];
         for (var r = 0; r < _results.length; r++) {
           final res = _results[r];
           if (res.examId != exam.id) continue;
@@ -111,18 +88,25 @@ class ExamRepository extends ChangeNotifier {
           _results[r] = res.copyWith(
             answers: [for (var q = 0; q < n; q++) q < res.answers.length ? res.answers[q] : -1],
           );
+          changed.add(_results[r]);
         }
+        notifyListeners();
+        await _store.upsertExam(exam);
+        await _store.upsertResults(changed);
+        return;
       }
     } else {
       _exams.add(exam);
     }
-    await _save();
+    notifyListeners();
+    await _store.upsertExam(exam);
   }
 
   Future<void> deleteExam(String id) async {
     _exams.removeWhere((e) => e.id == id);
     _results.removeWhere((r) => r.examId == id);
-    await _save();
+    notifyListeners();
+    await _store.deleteExam(id);
   }
 
   Future<void> upsertResult(StudentResult result) async {
@@ -132,11 +116,13 @@ class ExamRepository extends ChangeNotifier {
     } else {
       _results.add(result);
     }
-    await _save();
+    notifyListeners();
+    await _store.upsertResults([result]);
   }
 
   Future<void> deleteResult(String id) async {
     _results.removeWhere((r) => r.id == id);
-    await _save();
+    notifyListeners();
+    await _store.deleteResult(id);
   }
 }
