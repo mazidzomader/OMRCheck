@@ -100,6 +100,10 @@ flowchart LR
   F --> G{Clear?}
   G -- Yes --> H[Mark it]
   G -- No --> I[Show it to<br>the teacher]
+  H ~~~ S[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]
+  classDef default fill:#1F2A44,stroke:#A9B8DA,color:#FFFFFF
+  classDef spacer fill:none,stroke:none,color:transparent
+  class S spacer
 ```
 
 Each bubble is compared with the paper around it, so shadows don't count as marks. A small on-device model
