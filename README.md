@@ -91,19 +91,16 @@ bubbles completely with a black or blue pen or a dark pencil.
 ## How it reads a sheet
 
 ```mermaid
-flowchart LR
-  A[Photo or<br>PDF page] --> B[Find the four<br>corner squares]
-  B --> C[Flatten<br>the page]
+flowchart TB
+  A[Photo or PDF page] --> B[Find the four corner squares]
+  B --> C[Flatten the page]
   C --> D{Sharp, whole,<br>no glare?}
-  D -- No --> E[Ask for<br>a retake]
-  D -- Yes --> F[Measure every<br>bubble]
+  D -- No --> E[Ask for a retake]
+  D -- Yes --> F[Measure every bubble]
   F --> G{Clear?}
   G -- Yes --> H[Mark it]
-  G -- No --> I[Show it to<br>the teacher]
-  H ~~~ S[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]
+  G -- No --> I[Show it to the teacher]
   classDef default fill:#1F2A44,stroke:#A9B8DA,color:#FFFFFF
-  classDef spacer fill:none,stroke:none,color:transparent
-  class S spacer
 ```
 
 Each bubble is compared with the paper around it, so shadows don't count as marks. A small on-device model
