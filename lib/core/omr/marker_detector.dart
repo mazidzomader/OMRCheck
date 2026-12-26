@@ -16,8 +16,16 @@ class MarkerDetector {
     return resolveOrientation(g, quad);
   }
 
+  /// How well the printed marks must fit (see [_markFit] and [_cornerFit]) for
+  /// a set of corners to count as one real sheet.
+  static const double _minFit = 0.3;
+
   /// Returns the 4 marker centres sorted clockwise (image coordinates).
-  List<Vec2> findMarkerQuad(GrayImage g) {
+  ///
+  /// Dark squares can also come from a second sheet or from things on the
+  /// desk, so corners are preferred when the squares have the size the sheet
+  /// prints and the orientation mark sits exactly in its place. With [requireMark], nothing else is accepted.
+  List<Vec2> findMarkerQuad(GrayImage g, {bool requireMark = false}) {
     final minDim = math.min(g.width, g.height);
     var window = math.max(15, minDim ~/ 8);
     if (window.isEven) window++;
@@ -46,8 +54,7 @@ class MarkerDetector {
     }
 
     final imageArea = g.width * g.height.toDouble();
-    List<Vec2>? best;
-    var bestArea = 0.0;
+    final quads = <({List<Vec2> points, List<int> blobAreas, double area})>[];
     final n = candidates.length;
     for (var a = 0; a < n - 3; a++) {
       for (var b = a + 1; b < n - 2; b++) {
@@ -56,28 +63,50 @@ class MarkerDetector {
             final group = [candidates[a], candidates[b], candidates[c], candidates[d]];
             // Candidates are sorted by area, so [a] is the largest and [d] the smallest.
             if (group[3].area / group[0].area < 0.4) continue;
-            final pts = sortClockwise([for (final blob in group) blob.center]);
+            final centers = [for (final blob in group) blob.center];
+            final pts = sortClockwise(centers);
             if (!_isConvex(pts)) continue;
             if (!_sidesPlausible(pts)) continue;
             final area = _quadArea(pts);
             if (area < imageArea * 0.12) continue;
-            if (area > bestArea) {
-              bestArea = area;
-              best = pts;
-            }
+            final blobAreas = [for (final p in pts) group[centers.indexOf(p)].area];
+            quads.add((points: pts, blobAreas: blobAreas, area: area));
           }
         }
       }
     }
-    if (best == null) {
-      throw const OmrException(OmrErrorCode.markersNotFound);
+    quads.sort((a, b) => b.area.compareTo(a.area));
+    List<Vec2>? best;
+    var bestFit = _minFit;
+    for (final q in quads) {
+      var fit = 0.0;
+      for (final o in _orientations(g, q.points)) {
+        if (o.aspectOk) fit = math.max(fit, _markFit(g, o.h) * _cornerFit(o.h, q.points, q.blobAreas));
+      }
+      // Largest first, so a smaller set of corners must fit clearly better.
+      if (best == null ? fit >= bestFit : fit > bestFit + 0.1) {
+        best = q.points;
+        bestFit = fit;
+      }
     }
-    return best;
+    if (best != null) return best;
+    if (quads.isEmpty || requireMark) throw const OmrException(OmrErrorCode.markersNotFound);
+    return quads.first.points;
   }
 
   /// Picks which detected corner is the sheet's top-left by checking the
   /// orientation mark, and returns the mm → image homography.
   Homography resolveOrientation(GrayImage g, List<Vec2> clockwise) {
+    final options = _orientations(g, clockwise);
+    if (options.isEmpty) throw const OmrException(OmrErrorCode.markersNotFound);
+    final pool = options.where((o) => o.aspectOk).toList();
+    final ranked = (pool.isEmpty ? options : pool)..sort((a, b) => b.darkness.compareTo(a.darkness));
+    return ranked.first.h;
+  }
+
+  /// The four ways the sheet could lie on these corners, each with how clearly
+  /// the orientation mark shows.
+  List<({Homography h, double darkness, bool aspectOk})> _orientations(GrayImage g, List<Vec2> clockwise) {
     final sheetCorners = [for (final m in SheetLayout.markerCenters) Vec2(m.x, m.y)];
     final options = <({Homography h, double darkness, bool aspectOk})>[];
     for (var k = 0; k < 4; k++) {
@@ -93,10 +122,49 @@ class MarkerDetector {
       final vertical = _dist(dst[1], dst[2]) + _dist(dst[3], dst[0]);
       options.add((h: h, darkness: _orientationDarkness(g, h), aspectOk: horizontal < vertical));
     }
-    if (options.isEmpty) throw const OmrException(OmrErrorCode.markersNotFound);
-    final pool = options.where((o) => o.aspectOk).toList();
-    final ranked = (pool.isEmpty ? options : pool)..sort((a, b) => b.darkness.compareTo(a.darkness));
-    return ranked.first.h;
+    return options;
+  }
+
+  /// 0..1: how close the squares found are to the size this view of the sheet
+  /// gives them, for the square that fits worst.
+  static double _cornerFit(Homography mmToImage, List<Vec2> clockwise, List<int> blobAreas) {
+    const half = SheetLayout.markerSize / 2;
+    var worst = 1.0;
+    for (final m in SheetLayout.markerCenters) {
+      final centre = mmToImage.map(m.x, m.y);
+      var i = 0;
+      for (var j = 1; j < 4; j++) {
+        if (_dist(clockwise[j], centre) < _dist(clockwise[i], centre)) i = j;
+      }
+      final expected = _quadArea([
+        mmToImage.map(m.x - half, m.y - half),
+        mmToImage.map(m.x + half, m.y - half),
+        mmToImage.map(m.x + half, m.y + half),
+        mmToImage.map(m.x - half, m.y + half),
+      ]);
+      if (expected <= 0) return 0;
+      worst = math.min(worst, math.min(expected, blobAreas[i]) / math.max(expected, blobAreas[i]));
+    }
+    return worst;
+  }
+
+  /// 0..1: how exactly the orientation mark sits where the sheet prints it:
+  /// dark right up to its edges, and lighter paper on all four sides.
+  static double _markFit(GrayImage g, Homography mmToImage) {
+    const c = SheetLayout.orientationCenter;
+    const half = SheetLayout.orientationSize / 2;
+    double at(double dx, double dy) {
+      final p = mmToImage.map(c.x + dx, c.y + dy);
+      return g.sample(p.x, p.y);
+    }
+
+    var lightestInside = 0.0, darkestOutside = 255.0;
+    for (final (dx, dy) in const [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)]) {
+      lightestInside = math.max(lightestInside, at(dx * half * 0.65, dy * half * 0.65));
+      darkestOutside = math.min(darkestOutside, at(dx * half * 1.6, dy * half * 1.6));
+    }
+    if (darkestOutside <= 1) return 0;
+    return ((darkestOutside - lightestInside) / darkestOutside).clamp(0.0, 1.0);
   }
 
   /// How much darker the orientation mark area is than nearby paper (0..1).

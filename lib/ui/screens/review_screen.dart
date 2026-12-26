@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,378 +8,462 @@ import '../../core/omr/fill_classifier.dart';
 import '../../core/omr/scan_result.dart';
 import '../../core/omr/sheet_config.dart';
 import '../../core/omr/sheet_layout.dart';
+import '../../data/app_settings.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
+import '../../data/marking.dart';
+import '../../data/models/class_list.dart';
 import '../../data/models/exam.dart';
 import '../../data/models/student_result.dart';
+import '../messages.dart';
 import '../theme/app_theme.dart';
 import '../widgets/answer_grid.dart';
 import '../widgets/common.dart';
 import '../widgets/sheet_overlay.dart';
 
-/// Shows what the engine read, lets the teacher fix it, and saves the result.
-/// Pops with `true` when the teacher wants to scan the next sheet.
+/// What was read from one sheet: a fresh scan, or one from the review queue.
+class ReviewInput {
+  const ReviewInput({
+    required this.template,
+    required this.answers,
+    required this.idDigits,
+    this.sheetJpg,
+    this.setIndex,
+    this.flagged = const {},
+    this.flaggedDigits = const {},
+    this.marked = const {},
+    this.queued,
+  });
+
+  factory ReviewInput.fromScan(ScanResult scan) => ReviewInput(
+    template: scan.template,
+    sheetJpg: scan.sheetImageJpg,
+    answers: scan.answers,
+    idDigits: [for (final d in scan.idDigits) d.status == ReadStatus.single ? d.selected : null],
+    setIndex: scan.setIndex,
+    flagged: unclearQuestions(scan),
+    flaggedDigits: unclearDigits(scan),
+    marked: {
+      for (var q = 0; q < scan.questions.length; q++)
+        for (var o = 0; o < scan.questions[q].fills.length; o++)
+          if (scan.questions[q].fills[o] >= scan.threshold) (q, o),
+    },
+  );
+
+  factory ReviewInput.fromQueue(Exam exam, StudentResult r, Uint8List? sheetJpg) {
+    final n = exam.config.idDigits;
+    // Rolls edited by hand may be shorter than the grid.
+    final roll = r.studentId.padLeft(n, '0');
+    return ReviewInput(
+      template: exam.template,
+      sheetJpg: sheetJpg,
+      answers: r.answers,
+      idDigits: [for (var i = 0; i < n; i++) i < roll.length ? int.tryParse(roll[i]) : null],
+      setIndex: r.setIndex,
+      flagged: r.flagged.toSet(),
+      flaggedDigits: {
+        for (var i = 0; i < n; i++)
+          if (i < roll.length && roll[i] == '?') i,
+      },
+      queued: r,
+    );
+  }
+
+  final SheetTemplate template;
+
+  /// Null when the photo wasn't kept (e.g. after restoring a backup).
+  final Uint8List? sheetJpg;
+  final List<int> answers;
+  final List<int?> idDigits;
+  final int? setIndex;
+  final Set<int> flagged;
+  final Set<int> flaggedDigits;
+  final Set<(int, int)> marked;
+
+  /// The saved result, when this sheet comes from the review queue.
+  final StudentResult? queued;
+}
+
+/// Shows what was read, lets the teacher fix it, and saves the result.
+/// Pops with `true` when the teacher wants the next sheet.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.exam, required this.scan, this.position, this.nextLabel});
+  const ReviewScreen({super.key, required this.exam, required this.input, this.position});
 
   final Exam exam;
-  final ScanResult scan;
+  final ReviewInput input;
 
-  /// "Page 2 of 5" when checking a PDF import.
-  final String? position;
-
-  /// Label of the main button; defaults to "Save & scan next".
-  final String? nextLabel;
+  /// Which sheet this is, when several are checked in a row.
+  final (int, int)? position;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
 
 class _ReviewScreenState extends State<ReviewScreen> with SingleTickerProviderStateMixin {
-  late final SheetLayout _layout = SheetLayout(widget.scan.config);
-  late final TabController _tabs = TabController(length: 2, vsync: this);
-  late List<int> _answers = widget.scan.answers;
-  late int? _set = widget.scan.setIndex;
-  late List<int?> _id = [for (final d in widget.scan.idDigits) d.status == ReadStatus.single ? d.selected : null];
-  late final TextEditingController _idText = TextEditingController(text: _idString);
-  final _name = TextEditingController();
-  late Set<int> _flagged = {
-    for (var i = 0; i < widget.scan.questions.length; i++)
-      if (widget.scan.questions[i].needsReview || widget.scan.questions[i].status == ReadStatus.multiple) i,
-  };
-  late Set<int> _flaggedId = {
-    for (var i = 0; i < widget.scan.idDigits.length; i++)
-      if (widget.scan.idDigits[i].needsReview || widget.scan.idDigits[i].status != ReadStatus.single) i,
-  };
-  late final Set<(int, int)> _marked = {
-    for (var q = 0; q < widget.scan.questions.length; q++)
-      for (var o = 0; o < widget.scan.questions[q].fills.length; o++)
-        if (widget.scan.questions[q].fills[o] >= widget.scan.threshold) (q, o),
-  };
-  bool _edited = false;
+  late final TabController _tabs = TabController(length: 2, vsync: this, initialIndex: _in.sheetJpg == null ? 1 : 0);
+  late List<int> _answers = _in.answers;
+  late int? _set = _in.setIndex;
+  late List<int?> _id = _in.idDigits;
+  late final _roll = TextEditingController(text: _in.queued?.studentId ?? _digits);
+  late final _name = TextEditingController(text: _in.queued?.studentName ?? '');
+  late Set<int> _flagged = _in.flagged;
+  late Set<int> _flaggedId = _in.flaggedDigits;
+  late bool _edited = _in.queued?.edited ?? false;
+  bool _touched = false;
   bool _saving = false;
 
-  String get _idString => _id.map((d) => d == null ? '?' : '$d').join();
+  ReviewInput get _in => widget.input;
+  bool get _hasIdBlock => widget.exam.config.hasIdBlock;
+  String get _digits => _id.map((d) => d == null ? '?' : '$d').join();
+  bool get _isLast => widget.position != null && widget.position!.$1 == widget.position!.$2;
 
   @override
   void dispose() {
     _tabs.dispose();
-    _idText.dispose();
+    _roll.dispose();
     _name.dispose();
     super.dispose();
   }
 
-  void _setAnswer(int q, int value) {
-    setState(() {
-      _answers = [..._answers]..[q] = value < 0 ? answerBlank : value;
-      _flagged = {..._flagged}..remove(q);
-      _edited = true;
-    });
-  }
+  void _change(VoidCallback f) => setState(() {
+    f();
+    _edited = _touched = true;
+  });
+
+  void _setAnswer(int q, int value) => _change(() {
+    _answers = [..._answers]..[q] = value;
+    _flagged = {..._flagged}..remove(q);
+  });
 
   void _onBubbleTap({required BubbleKind kind, required int group, required int index}) {
-    if (kind == BubbleKind.set) {
-      setState(() {
-        _set = index;
-        _edited = true;
-      });
-    } else if (kind == BubbleKind.id) {
-      setState(() {
-        _id = [..._id]..[group] = _id[group] == index ? null : index;
-        _flaggedId = {..._flaggedId}..remove(group);
-        _idText.text = _idString;
-        _edited = true;
-      });
-    } else {
-      _setAnswer(group, _answers[group] == index ? answerBlank : index);
+    switch (kind) {
+      case BubbleKind.set:
+        _change(() => _set = index);
+      case BubbleKind.id:
+        _change(() {
+          _id = [..._id]..[group] = _id[group] == index ? null : index;
+          _flaggedId = {..._flaggedId}..remove(group);
+          _roll.text = _digits;
+        });
+      case BubbleKind.question:
+        _setAnswer(group, _answers[group] == index ? answerBlank : index);
     }
   }
 
-  void _onIdTyped(String v) {
-    final n = widget.scan.config.idDigits;
-    setState(() {
-      _id = [for (var i = 0; i < n; i++) i < v.length && RegExp(r'\d').hasMatch(v[i]) ? int.parse(v[i]) : null];
-      _flaggedId = {};
-      _edited = true;
-    });
-  }
+  void _onRollTyped(String v) => _change(() {
+    final n = _id.length;
+    final padded = v.padLeft(n, '0');
+    _id = [for (var i = 0; i < n; i++) i < padded.length ? int.tryParse(padded[i]) : null];
+    _flaggedId = {};
+  });
 
-  Future<void> _save({required bool scanNext}) async {
+  Future<void> _save({required bool next}) async {
     final repo = context.read<ExamRepository>();
-    final studentId = widget.scan.config.hasIdBlock ? _idText.text.trim() : '';
-    if (studentId.contains('?')) {
-      final go = await _confirm(
-        'Roll / ID is incomplete',
-        'Some ID digits could not be read. Fix them by tapping the ID bubbles or typing the roll, or save anyway.',
-        'Save anyway',
-      );
-      if (go != true) return;
+    final keepImage = !context.read<AppSettings>().lowEndMode;
+    final l = context.l;
+    final exam = widget.exam;
+    final roll = _hasIdBlock ? _roll.text.trim() : (_in.queued?.studentId ?? '');
+    if (_hasIdBlock && (roll.isEmpty || roll.contains('?'))) {
+      final go = await confirm(context, title: l.rollIncomplete, body: l.rollIncompleteBody, action: l.saveAnyway);
+      if (!go || !mounted) return;
     }
-    if (widget.exam.hasSets && _set == null) {
-      await _confirm(
-        'Set code not read',
-        'Choose the set (A–D) written on this sheet so the right answer key is used.',
-        'OK',
-      );
+    if (exam.hasSets && _set == null) {
+      await inform(context, title: l.reasonSet, body: l.chooseSetBody);
       return;
     }
-    final existing = repo.resultWithStudentId(widget.exam.id, studentId);
+    final id = _in.queued?.id ?? ExamRepository.newId();
+    final existing = repo.resultWithStudentId(exam.id, roll, exceptId: id);
     if (existing != null) {
-      final go = await _confirm(
-        'Roll $studentId already scanned',
-        'Replace the earlier result for this student with this sheet?',
-        'Replace',
-      );
-      if (go != true) return;
+      final go = await confirm(context, title: l.duplicateTitle(roll), body: l.duplicateBody, action: l.replace);
+      if (!go || !mounted) return;
     }
     setState(() => _saving = true);
     final result = StudentResult(
-      id: existing?.id ?? ExamRepository.newId(),
-      examId: widget.exam.id,
-      studentId: studentId,
+      id: id,
+      examId: exam.id,
+      studentId: roll,
       studentName: _name.text.trim(),
       answers: _answers,
-      setIndex: widget.exam.hasSets ? _set : null,
-      scannedAt: DateTime.now(),
+      setIndex: exam.hasSets ? _set : null,
+      scannedAt: _in.queued?.scannedAt ?? DateTime.now(),
       edited: _edited,
     );
-    await repo.upsertResult(result);
+    if (existing != null) await repo.deleteResult(existing.id);
+    await repo.upsertResult(result, sheetJpg: keepImage && _in.queued == null ? _in.sheetJpg : null);
+    if (!keepImage && _in.queued != null) await repo.deleteSheetImage(id);
     if (!mounted) return;
-    final g = widget.exam.gradeAnswers(_answers, setIndex: _set);
-    showMessage(
-      context,
-      'Saved ${studentId.isEmpty ? 'result' : studentId}: '
-      '${formatScore(g.score)}/${formatScore(g.maxScore)}${g.grade.isEmpty ? '' : ', ${g.grade}'}',
-    );
-    Navigator.of(context).pop(scanNext);
+    final g = exam.gradeResult(result);
+    showMessage(context, l.savedResult(l.rollName(roll), '${formatScore(g.score)}/${formatScore(g.maxScore)}'));
+    Navigator.of(context).pop(next);
   }
 
-  Future<bool?> _confirm(String title, String body, String action) => showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
-      ],
-    ),
-  );
+  Future<void> _deleteSheet() async {
+    final go = await confirm(
+      context,
+      title: context.l.deleteSheetTitle,
+      body: context.l.deleteSheetBody,
+      action: context.l.delete,
+      destructive: true,
+    );
+    if (!go || !mounted) return;
+    await context.read<ExamRepository>().deleteResult(_in.queued!.id);
+    if (mounted) Navigator.of(context).pop(true);
+  }
 
-  Future<bool> _confirmDiscard() async {
-    final go = await _confirm('Discard this scan?', 'The result has not been saved.', 'Discard');
-    return go == true;
+  Future<void> _leave() async {
+    // A queued sheet is already saved; leaving it untouched loses nothing.
+    final go =
+        (_in.queued != null && !_touched) ||
+        await confirm(
+          context,
+          title: context.l.discardTitle,
+          body: _in.queued == null ? context.l.discardBody : context.l.discardChangesBody,
+          action: context.l.discard,
+        );
+    if (go && mounted) Navigator.of(context).pop(false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final l = context.l;
     final exam = widget.exam;
+    final repo = context.watch<ExamRepository>();
     final g = exam.gradeAnswers(_answers, setIndex: _set);
     final key = exam.keyFor(_set);
-    final s = context.status;
-    final needsAttention = _flagged.length + _flaggedId.length + (exam.hasSets && _set == null ? 1 : 0);
+    final cls = repo.classById(exam.classId);
+    final roll = _roll.text.trim();
+    final student = cls?.studentWithRoll(roll);
+    final toCheck = _flagged.length + _flaggedId.length;
+    final position = widget.position;
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop(false);
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.position == null ? 'Check & save' : 'Check & save · ${widget.position}'),
-          bottom: TabBar(
-            controller: _tabs,
-            tabs: const [
-              Tab(icon: Icon(Icons.image_outlined), text: 'Sheet'),
-              Tab(icon: Icon(Icons.list_alt), text: 'Answers'),
-            ],
-          ),
+          title: Text(l.checkAndSave),
+          actions: [
+            if (position != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppTheme.gutter),
+                child: Center(child: Text(l.nOfTotal(position.$1, position.$2), style: context.text.labelMedium)),
+              ),
+            if (_in.queued != null)
+              IconButton(tooltip: l.deleteSheet, icon: const Icon(Symbols.delete), onPressed: _deleteSheet),
+          ],
         ),
-        body: Column(
-          children: [
-            Container(
-              color: t.colorScheme.surfaceContainer,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatScore(g.score),
-                        style: t.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: t.colorScheme.primary,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 6),
-                        child: Text('/ ${formatScore(g.maxScore)}', style: t.textTheme.titleMedium),
-                      ),
-                      if (g.grade.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12, bottom: 6),
-                          child: Text(
-                            '${g.grade} · ${g.passed ? 'Pass' : 'Fail'}',
-                            style: t.textTheme.titleMedium?.copyWith(color: g.passed ? null : s.wrong),
-                          ),
-                        ),
-                      const Spacer(),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        alignment: WrapAlignment.end,
-                        children: [
-                          Pill('${g.correct} right', color: s.correct),
-                          Pill('${g.wrong + g.multiple} wrong', color: s.wrong),
-                          Pill('${g.blank} blank', color: s.blank),
-                        ],
-                      ),
+        body: NestedScrollView(
+          headerSliverBuilder: (context, _) => [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 4, AppTheme.gutter, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ScoreLine(
+                      score: formatScore(g.score),
+                      outOf: formatScore(g.maxScore),
+                      note: exam.hasSets && _set == null
+                          ? null
+                          : (g.grade.isEmpty ? null : '${g.grade} · ${l.passFail(g.passed)}'),
+                    ),
+                    const SizedBox(height: 4),
+                    OutcomeLine(correct: g.correct, wrong: g.wrong + g.multiple, blank: g.blank),
+                    if (toCheck > 0)
+                      Padding(padding: const EdgeInsets.only(top: 8), child: CheckNote(l.nNeedChecking(toCheck))),
+                    if (exam.hasSets) ...[
+                      const SizedBox(height: 12),
+                      _SetChooser(value: _set, onChanged: (v) => _change(() => _set = v)),
                     ],
-                  ),
-                  if (needsAttention > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline, size: 18, color: s.review),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '$needsAttention item${needsAttention == 1 ? '' : 's'} highlighted for checking. '
-                              'Tap a bubble to change it.',
-                              style: t.textTheme.bodySmall?.copyWith(color: s.review),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (exam.hasSets)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Row(
-                        children: [
-                          Text('Set', style: t.textTheme.labelLarge),
-                          const SizedBox(width: 12),
-                          SegmentedButton<int>(
-                            emptySelectionAllowed: true,
-                            showSelectedIcon: false,
-                            segments: [
-                              for (var i = 0; i < SheetConfig.setCount; i++)
-                                ButtonSegment(value: i, label: Text(setLabels[i])),
-                            ],
-                            selected: {?_set},
-                            onSelectionChanged: (v) => setState(() {
-                              _set = v.isEmpty ? _set : v.first;
-                              _edited = true;
-                            }),
-                          ),
-                          if (_set == null) ...[
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text('Not read', style: t.textTheme.bodySmall?.copyWith(color: s.review)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Row(
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (widget.scan.config.hasIdBlock) ...[
+                        if (_hasIdBlock) ...[
                           Expanded(
+                            flex: 2,
                             child: TextField(
-                              controller: _idText,
+                              controller: _roll,
                               keyboardType: TextInputType.number,
-                              onChanged: _onIdTyped,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                labelText: 'Roll / ID',
-                                prefixIcon: Icon(
-                                  Icons.badge_outlined,
-                                  color: _idText.text.contains('?') ? s.review : null,
-                                ),
-                              ),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9?]'))],
+                              onChanged: _onRollTyped,
+                              decoration: InputDecoration(labelText: l.roll),
                             ),
                           ),
                           const SizedBox(width: 12),
                         ],
                         Expanded(
+                          flex: 3,
                           child: TextField(
                             controller: _name,
                             textCapitalization: TextCapitalization.words,
-                            decoration: const InputDecoration(isDense: true, labelText: 'Name (optional)'),
+                            onChanged: (_) => _touched = true,
+                            decoration: student == null || student.name.isEmpty
+                                ? InputDecoration(labelText: l.nameOptional)
+                                : InputDecoration(
+                                    // The name comes from the class list; typing replaces it.
+                                    labelText: l.name,
+                                    hintText: student.name,
+                                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                                  ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    if (cls != null && _hasIdBlock && roll.isNotEmpty && !roll.contains('?') && student == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: CheckNote(l.rollNotInClass(normalizeRoll(roll), cls.name)),
+                      ),
+                  ],
+                ),
               ),
             ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabs,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  Container(
-                    color: t.colorScheme.surfaceContainerHighest,
-                    child: SheetOverlay(
-                      layout: _layout,
-                      imageJpg: widget.scan.sheetImageJpg,
-                      answers: _answers,
-                      idDigits: _id,
-                      setIndex: _set,
-                      answerKey: key,
-                      flaggedQuestions: _flagged,
-                      flaggedIdDigits: _flaggedId,
-                      markedBubbles: _marked,
-                      onTap: _onBubbleTap,
-                    ),
-                  ),
-                  AnswerGrid(
-                    shrinkWrap: false,
-                    optionCount: exam.config.optionCount,
-                    values: _answers,
-                    outcomes: g.outcomes,
-                    flagged: _flagged,
-                    keyForHint: key,
-                    multipleValue: answerMultiple,
-                    onChanged: _setAnswer,
-                  ),
-                ],
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TabsHeader(
+                TabBar(
+                  controller: _tabs,
+                  tabs: [
+                    Tab(text: l.sheet),
+                    Tab(text: l.answers),
+                  ],
+                ),
+                context.colors.paper,
               ),
             ),
           ],
+          body: TabBarView(
+            controller: _tabs,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              ColoredBox(
+                color: context.colors.ledger,
+                child: _in.sheetJpg == null
+                    ? EmptyNote(title: l.noPhotoTitle, message: l.noPhotoBody)
+                    : SheetOverlay(
+                        template: _in.template,
+                        imageJpg: _in.sheetJpg!,
+                        answers: _answers,
+                        idDigits: _id,
+                        setIndex: _set,
+                        answerKey: exam.hasSets && _set == null ? null : key,
+                        flaggedQuestions: _flagged,
+                        flaggedIdDigits: _flaggedId,
+                        markedBubbles: _in.marked,
+                        onTap: _onBubbleTap,
+                      ),
+              ),
+              AnswerGrid(
+                optionCount: exam.config.optionCount,
+                answers: _answers,
+                answerKey: key,
+                outcomes: g.outcomes,
+                flagged: _flagged,
+                onChanged: _setAnswer,
+              ),
+            ],
+          ),
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: [
+        bottomNavigationBar: BottomBar(
+          child: Row(
+            children: [
+              if (!_isLast) ...[
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: _saving ? null : () => _save(scanNext: false),
-                    child: const Text('Save'),
-                  ),
+                  child: OutlinedButton(onPressed: _saving ? null : () => _save(next: false), child: Text(l.save)),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : () => _save(scanNext: true),
-                    icon: const Icon(Icons.document_scanner),
-                    label: Text(widget.nextLabel ?? 'Save & scan next'),
-                  ),
-                ),
               ],
-            ),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: _saving ? null : () => _save(next: true),
+                  child: Text(_isLast ? l.save : l.saveAndNext),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// "31 / 40    A · Pass", the score in large serif figures.
+class ScoreLine extends StatelessWidget {
+  const ScoreLine({super.key, required this.score, required this.outOf, this.note});
+  final String score;
+  final String outOf;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.end,
+    spacing: 20,
+    children: [
+      Text.rich(
+        TextSpan(
+          text: score,
+          style: context.text.displaySmall,
+          children: [
+            TextSpan(
+              text: ' / $outOf',
+              style: context.text.titleMedium?.copyWith(color: context.colors.textMuted),
+            ),
+          ],
+        ),
+      ),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(note!, style: context.text.titleSmall),
+        ),
+    ],
+  );
+}
+
+class _SetChooser extends StatelessWidget {
+  const _SetChooser({required this.value, required this.onChanged});
+  final int? value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 12,
+    runSpacing: 8,
+    children: [
+      Text(context.l.setCode, style: context.text.labelLarge),
+      SegmentedButton<int>(
+        emptySelectionAllowed: true,
+        showSelectedIcon: false,
+        segments: [for (var i = 0; i < SheetConfig.setCount; i++) ButtonSegment(value: i, label: Text(setLabels[i]))],
+        selected: {?value},
+        onSelectionChanged: (v) {
+          if (v.isNotEmpty) onChanged(v.first);
+        },
+      ),
+      if (value == null) CheckNote(context.l.setNotRead),
+    ],
+  );
+}
+
+class _TabsHeader extends SliverPersistentHeaderDelegate {
+  _TabsHeader(this.tabs, this.background);
+  final TabBar tabs;
+  final Color background;
+
+  @override
+  double get minExtent => tabs.preferredSize.height;
+  @override
+  double get maxExtent => tabs.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      ColoredBox(color: background, child: tabs);
+
+  @override
+  bool shouldRebuild(_TabsHeader old) => old.background != background || old.tabs != tabs;
 }

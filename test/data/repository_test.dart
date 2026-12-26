@@ -11,16 +11,17 @@ import 'package:omr_check/data/exam_stats.dart';
 import 'package:omr_check/data/models/exam.dart';
 import 'package:omr_check/data/models/student_result.dart';
 
-Exam _exam() => Exam.create(
-  id: 'e1',
-  name: 'Physics, Test "3"',
-  config: const SheetConfig(questionCount: 4, optionCount: 4, idDigits: 3),
-).copyWith(
-  keys: [
-    [keyOf(0), keyOf(1), keyOf(2), keyOf(3)],
-  ],
-  negativeMark: 0.25,
-);
+Exam _exam() =>
+    Exam.create(
+      id: 'e1',
+      name: 'Physics, Test "3"',
+      config: const SheetConfig(questionCount: 4, optionCount: 4, idDigits: 3),
+    ).copyWith(
+      keys: [
+        [keyOf(0), keyOf(1), keyOf(2), keyOf(3)],
+      ],
+      negativeMark: 0.25,
+    );
 
 StudentResult _result(String id, String sid, List<int> answers) =>
     StudentResult(id: id, examId: 'e1', studentId: sid, answers: answers, scannedAt: DateTime(2026, 12, 5));
@@ -48,11 +49,15 @@ void main() {
     await repo.upsertResult(_result('r1', '101', [0, 0, 0, 0]));
     expect(repo.examById('e1')!.gradeAnswers(repo.resultsFor('e1').single.answers).score, 1 - 3 * 0.25);
 
-    await repo.upsertExam(repo.examById('e1')!.copyWith(
-        keys: [
-          [keyOf(0), keyOf(0), keyOf(0), keyOf(0)],
-        ],
-      ),);
+    await repo.upsertExam(
+      repo
+          .examById('e1')!
+          .copyWith(
+            keys: [
+              [keyOf(0), keyOf(0), keyOf(0), keyOf(0)],
+            ],
+          ),
+    );
     expect(repo.examById('e1')!.gradeAnswers(repo.resultsFor('e1').single.answers).score, 4);
   });
 
@@ -138,7 +143,7 @@ void main() {
       );
       expect(
         () => decodeBackup(bytes('{"format":"omrcheck-backup","formatVersion":99,"exams":[],"results":[]}')),
-        throwsA(isA<BackupException>().having((e) => e.message, 'message', contains('newer version'))),
+        throwsA(isA<BackupException>().having((e) => e.problem, 'problem', BackupProblem.newerVersion)),
       );
     });
   });
@@ -156,30 +161,34 @@ void main() {
     expect(s.questionCorrectRate[0], 0.5);
     expect(s.optionCounts[0], [1, 1, 0, 0]);
 
-    final csv = buildResultsCsv(exam.copyWith(), [...results, _result('r3', '=cmd', [0, 0, 0, 0])]);
+    final csv = buildResultsCsv(exam.copyWith(), [
+      ...results,
+      _result('r3', '=cmd', [0, 0, 0, 0]),
+    ]);
     final lines = csv.substring(1).trim().split('\r\n');
     expect(lines[0], startsWith('Student ID,Name,Score'));
     expect(lines[1], startsWith('KEY,'));
     expect(lines[1], contains('A,B,C,D'));
     // Rows sorted by student ID: 101, 102, =cmd.
-    expect(lines[2], startsWith('101,,0.50,4,'));
+    expect(lines[2], startsWith('101,,0.5,4,'));
     expect(lines[2], contains('B,B,,*'));
     expect(lines[4], startsWith("'=cmd,"), reason: 'formula injection is neutralised');
   });
 
   test('sets: each result is graded with its own set key', () {
-    final exam = Exam.create(
-      id: 'e2',
-      name: '',
-      config: const SheetConfig(questionCount: 2, optionCount: 4, idDigits: 0, hasSetCode: true),
-    ).copyWith(
-      keys: [
-        [keyOf(0), keyOf(1)],
-        [keyOf(1), keyOf(0)],
-        [keyOf(2), keyOf(2)],
-        [keyOf(3), keyOf(3)],
-      ],
-    );
+    final exam =
+        Exam.create(
+          id: 'e2',
+          name: '',
+          config: const SheetConfig(questionCount: 2, optionCount: 4, idDigits: 0, hasSetCode: true),
+        ).copyWith(
+          keys: [
+            [keyOf(0), keyOf(1)],
+            [keyOf(1), keyOf(0)],
+            [keyOf(2), keyOf(2)],
+            [keyOf(3), keyOf(3)],
+          ],
+        );
     expect(exam.displayName, 'Untitled exam');
     expect(exam.gradeAnswers([0, 1], setIndex: 0).score, 2);
     expect(exam.gradeAnswers([0, 1], setIndex: 1).score, 0);

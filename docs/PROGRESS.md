@@ -24,10 +24,11 @@ Nothing here is started without the user asking (CLAUDE.md working rules).
 - [!] Limits must be confirmed with a printed prototype (Open decision D1)
 
 ### Camera, gallery and PDF scan (§3.2)
-- [~] Live camera (`CameraScanScreen`): finds the four corner squares in the live feed about 5 times a
-      second, outlines the sheet, and takes the photo by itself once the sheet has been held steady
-      (`SteadyTracker`, 4 steady detections). Shutter button for manual capture; falls back to the
-      phone's camera app if the live camera can't start. Unit-tested; **not yet verified on a device**
+- [x] Live camera (`CameraScanScreen`): finds the four corner squares about 5 times a second, outlines
+      the sheet and takes the photo once it has been held steady. Corners only count when their size and the
+      orientation mark fit one sheet, so a second sheet or things on the desk don't confuse it. Shutter
+      button and phone-camera fallback. Verified on the API 36 emulator with a sheet in the camera's virtual
+      scene; **a real phone and real paper are still untested**
 - [x] Gallery import
 - [x] PDF import: each page rendered on the device (150 dpi) and read as one student; unreadable
       pages are listed by page number; the teacher checks each page in turn ("page 2 of 5")
@@ -69,41 +70,46 @@ Nothing here is started without the user asking (CLAUDE.md working rules).
       grading incl. sets, accepted answers, cancelled, sections, grades; widget test for the disabled
       Create button)
 - [x] Real-PDF print→fill→photo round trip: 5/5 photos read perfectly with the quality check on
-- [~] On emulator (API 36): an existing exam migrated correctly (key 75/80, score 75), the live preview
-      updates when the set code and date are turned on, and 150 questions shows the limit message and
-      disables Create. Not yet tried on the emulator: PDF import, scanning a set-code sheet, PDF export
+- [x] On the emulator (API 36): 20 filled sheets with four set codes imported from one PDF: all 800
+      answers, all set codes and 19 of 20 rolls right; the double mark and the blank roll digit planted in
+      it were both held for checking. CSV, Excel, PDF and report cards exported and opened
+- [x] First launch and the sample sheet on Android 7 (API 24)
 - [ ] Real printed sheet + real phone camera test (needs the user)
 
 ### V1 still open
-- Verify the live camera auto-capture on the emulator and a real phone (§3.2)
+- Test with real printed sheets and a real phone (D1)
 - minSdk 26 (C1, awaiting decision)
 
 ## Version 2
-- [ ] Batch mode with a running counter
-- [~] Item analysis: a "Question analysis" screen exists (built ahead of plan, Conflict C6)
-- [x] Backup and restore (built early at the user's request, see V1 storage)
-- [ ] ML mark classifier (TFLite)
-- [ ] Bangla and English localisation
-- [ ] Existing board sheets through a template builder
+- [x] Batch mode with a running counter: turn off "Check each sheet before saving". Clear sheets are saved
+      at once, doubtful ones go to the review queue; the camera waits for the next sheet by itself
+- [x] Item analysis: per set, most missed first or in order, with option counts
+- [x] Backup and restore (format 2 adds classes; sheet photos are not included)
+- [x] ML mark classifier (TFLite, 104 KB, `assets/models/`): a second opinion on every bubble next to the
+      darkness rule; any disagreement is flagged (ADR-023). In tests it catches thin ticks, which the
+      darkness rule alone read as blank without a warning. **Trained on drawn bubbles only, never on real
+      students' sheets**
+- [x] Bangla and English (`lib/l10n/*.arb`). The Bangla **needs a native speaker's review**
+- [x] Existing board sheets through a template builder (ADR-024): New exam → Sheet → "Another printed
+      sheet…", or Settings → "Other printed sheets". On the emulator, a sheet set up by hand read 5 of 5
+      filled sheets perfectly. **Tested with a drawn board-style sheet only, not a real board's form**
 
 ## Version 3
 - [ ] Handwriting reading (name and ID), on-device model
 - [ ] Desktop polish (incl. drag-and-drop for images and PDFs)
-- [ ] Smart insights: plain-language class performance, on-device
+- [x] Smart insights: "Class summary in words", from fixed rules in `insights.dart` (needs 5 sheets)
 
 ## In FEATURES.md §3 but not yet assigned to a version
-Needs the user to place each item in V1/V2/V3:
-- [ ] Review queue for low-confidence or ambiguous sheets (§3.5); low-confidence rows are already flagged per sheet
-- [ ] Classes, exams and student lists; roster import from CSV/Excel; missing-student list (§3.6)
+All built 2026-12-23. The user can still place them in V1/V2/V3:
+- [x] Review queue: sheets waiting for a check don't count in results or exports (§3.5)
+- [x] Classes and student lists; import from CSV or Excel (.xlsx, not the old .xls); missing students (§3.6)
 - [x] Class summary: average, highest, lowest, pass rate (§3.7)
-- [~] Score distribution chart: exists inside the Question analysis screen (§3.7)
-- [ ] Excel export; per-student report card PDF (§3.7)
-- [~] Light and dark themes: both exist, but in the v1 look, not "Ink & Paper" (§3.8)
-- [ ] Onboarding with a sample sheet (§3.8)
-- [ ] Optional app lock (PIN or biometric) (§3.8)
-- [ ] Low-end device mode for old phones and Android 8.0 (§3.8)
-- [ ] Design refresh to UI guide v2 "Ink & Paper" (ADR-008). It isn't a spec feature but is required by
-      the user's design rule; the current UI still has the v1 teal look.
+- [x] Score distribution chart (§3.7)
+- [x] Excel export; report card PDF, one page per student (§3.7)
+- [x] Light and dark themes in "Ink & Paper" (ADR-008, §3.8)
+- [x] Onboarding with a sample sheet (§3.8)
+- [x] App lock: PIN, plus fingerprint or face when the phone has it (§3.8). Biometric unlock not tried yet
+- [x] Low-end device mode: smaller working image, slower live detection, fewer photos kept (§3.8)
 
 ## Conflicts between the spec and the current project (need the user's decision)
 | # | FEATURES.md | Current state |
@@ -111,7 +117,7 @@ Needs the user to place each item in V1/V2/V3:
 | C1 | Min Android 8.0 / API 26 | `minSdk = 24`; emulators are API 24 and 36, none at API 26 |
 | C2 | Android first, desktop later | Project also scaffolded for iOS, web, macOS, Linux |
 | C3 | Corner detection with OpenCV | Pure-Dart computer vision (`package:image`), no OpenCV (ADR-004) |
-| C6 | "Nothing is built that is not listed" | Built outside the spec/plan: "How it works" screen; Question analysis ahead of V2; unused `camera` dependency |
+| C6 | "Nothing is built that is not listed" | "How it works" screen is not in the spec |
 
 ## Open decisions (FEATURES.md §6)
 - D1. Confirm question and option limits after a print test (needs the user's printer and phone).
@@ -119,13 +125,23 @@ Needs the user to place each item in V1/V2/V3:
 - D3. Final grading scale and pass mark defaults.
 
 ## Known issues / notes
-- Debug APK is ~180 MB (debug JIT, all ABIs). Release `--split-per-abi` builds will be far smaller; not yet measured.
+- Release size (2026-12-23, split per ABI): 30 MB arm64, 27 MB armv7, 34 MB x86_64.
+- **`flutter build apk --release` fails on this machine:** Android lint crashes on `image_picker_android`
+  under JDK 17 (`List.removeLast` needs JDK 21). Workaround in SETUP.md. Release is still signed with the debug key.
+- The template builder expects round bubbles in straight, even rows, options across and roll digits down.
 - `pdf` built-in font has no bullet glyph, so bullets are drawn as shapes in `sheet_pdf.dart`.
-- Bangla text in PDFs will need an embedded font (Noto Sans/Serif Bengali).
+- **Fixed 2026-12-23, data loss:** saving an exam or its answer key again deleted all its results from the
+  database (`INSERT OR REPLACE` plus `ON DELETE CASCADE`), noticed only after a restart. Regression test in
+  `sqlite_store_test.dart`. It may explain the exam that went missing on 2026-12-05, but that isn't proven.
+- The `pdf` package can't shape Bangla, so Bangla text is drawn as images in PDFs (ADR-019).
+- Windows Developer Mode was found off on 2026-12-23. Android builds work without it if `FLUTTER_WINDOWS=false`
+  and `FLUTTER_LINUX=false` are set and `--no-pub` is used.
 
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-26 | Pushed the 2026-12-23 work to GitHub; new README with banner, demo GIF, badges and screenshots (`docs/images/`, taken from the release build with made-up names). Built the 1.0.0 release APKs, 112 tests green. No app code changed. |
+| 2026-12-23 | "Do as much as possible" session. Ink & Paper redesign; English and Bangla; batch mode; review queue; classes with import and missing students; Excel export, report cards; class summary in words; onboarding; app lock; low-end mode; schema v2 with sheet photos; ML mark classifier; template builder for other printed sheets (schema v3, backup format 3). Fixed the data-loss bug, item analysis mixing sets, negative scores in CSV, and corners joined across two sheets. Verified on API 36 and API 24 emulators. |
 | 2026-12-05 | Results moved to a SQLite database (`sqflite`) with automatic migration; backup/restore via a `.omrcheck` file (Replace or Add). 47 tests green; on the emulator, restart persistence, restore and share-sheet export all verified. |
 | 2026-12-05 | Live camera scan with auto corner detection and auto-capture (`live_detector.dart` + `camera_scan_screen.dart`); 44 tests green, debug APK builds. Not verified on device. During emulator tapping the test exam was deleted (stored data shows no exams; no crash in the log); cause not found yet. Needs investigating. |
 | 2026-12-05 | Docs brought up to date with the V1 build; branched and pushed to GitHub. |

@@ -5,23 +5,31 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../omr/sheet_config.dart';
 import '../omr/sheet_layout.dart';
+import 'pdf_text.dart';
 
 /// Builds a printable A4 answer sheet whose geometry matches [SheetLayout]
-/// exactly. Every feature is positioned absolutely in millimetres.
+/// exactly. Every feature is positioned absolutely in millimetres. [text]
+/// supplies the typefaces and draws Bangla titles; it never moves a bubble.
 Future<Uint8List> buildSheetPdf({
   required SheetConfig config,
   required String title,
   String subtitle = '',
   int copies = 1,
+  PdfTextKit? text,
 }) async {
-  final sheetLayout = SheetLayout(config);
+  // Exams saved before the 100-question cap must still print the sheet they had.
+  final sheetLayout = SheetLayout(config, legacy: config.questionCount > SheetLayout.absoluteMaxQuestions);
+  final kit = text ?? PdfTextKit();
+  await kit.prepare([title], fontSize: _SheetPage.titleSize, heading: true, maxWidth: _SheetPage.mm(166));
+  await kit.prepare([subtitle], fontSize: _SheetPage.subtitleSize, maxWidth: _SheetPage.mm(166));
   final doc = pw.Document(title: title.isEmpty ? 'Answer sheet' : title, creator: 'OMRCheck');
   for (var i = 0; i < copies; i++) {
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: pw.EdgeInsets.zero,
-        build: (_) => _SheetPage(sheetLayout: sheetLayout, title: title, subtitle: subtitle),
+        theme: kit.theme,
+        build: (_) => _SheetPage(sheetLayout: sheetLayout, title: title, subtitle: subtitle, kit: kit),
       ),
     );
   }
@@ -29,11 +37,15 @@ Future<Uint8List> buildSheetPdf({
 }
 
 class _SheetPage extends pw.StatelessWidget {
-  _SheetPage({required this.sheetLayout, required this.title, required this.subtitle});
+  _SheetPage({required this.sheetLayout, required this.title, required this.subtitle, required this.kit});
 
   final SheetLayout sheetLayout;
   final String title;
   final String subtitle;
+  final PdfTextKit kit;
+
+  static const double titleSize = 15;
+  static const double subtitleSize = 9;
 
   static double mm(double v) => v * PdfPageFormat.mm;
 
@@ -94,11 +106,11 @@ class _SheetPage extends pw.StatelessWidget {
           width: mm(166),
           child: pw.Column(
             children: [
-              if (title.isNotEmpty) pw.Text(title, style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+              if (title.isNotEmpty) kit.text(title, fontSize: titleSize, heading: true, align: pw.TextAlign.center),
               if (subtitle.isNotEmpty)
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 2),
-                  child: pw.Text(subtitle, style: const pw.TextStyle(fontSize: 9, color: faint)),
+                  child: kit.text(subtitle, fontSize: subtitleSize, color: faint, align: pw.TextAlign.center),
                 ),
             ],
           ),

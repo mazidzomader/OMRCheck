@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'sheet_config.dart';
 
@@ -26,6 +28,18 @@ class SheetLayoutException implements Exception {
 
 enum BubbleKind { question, id, set }
 
+/// The blank sheet of a template made in the app from the teacher's own sheet.
+/// The scanner finds the page by comparing photos with it.
+class SheetPicture {
+  const SheetPicture({required this.name, required this.jpg});
+
+  /// Resolution of [jpg], px/mm.
+  static const double scale = 3;
+
+  final String name;
+  final Uint8List jpg;
+}
+
 /// The geometry the scanner needs, saved with every generated sheet
 /// (FEATURES.md §3.1: "A layout template saved with the sheet").
 class SheetTemplate {
@@ -39,6 +53,9 @@ class SheetTemplate {
     required this.questionBubbles,
     required this.idBubbles,
     required this.setBubbles,
+    this.pageWidth = SheetLayout.pageWidth,
+    this.pageHeight = SheetLayout.pageHeight,
+    this.picture,
   });
 
   static const int currentVersion = 1;
@@ -60,6 +77,16 @@ class SheetTemplate {
 
   /// Set code A–D; empty when the sheet has no set code.
   final List<MmPoint> setBubbles;
+
+  /// Page size in mm.
+  final double pageWidth;
+  final double pageHeight;
+
+  /// Set only for sheets the app didn't print (FEATURES.md §5: "existing board
+  /// sheets through a template builder").
+  final SheetPicture? picture;
+
+  bool get isOwnSheet => picture == null;
 
   Iterable<MmPoint> get allBubbles sync* {
     for (final q in questionBubbles) {
@@ -109,6 +136,8 @@ class SheetTemplate {
       for (final d in idBubbles) [for (final b in d) b.toJson()],
     ],
     'set': [for (final b in setBubbles) b.toJson()],
+    'page': [pageWidth, pageHeight],
+    if (picture != null) 'picture': {'name': picture!.name, 'jpg': base64Encode(picture!.jpg)},
   };
 
   factory SheetTemplate.fromJson(Map<String, dynamic> j) {
@@ -123,6 +152,11 @@ class SheetTemplate {
       questionBubbles: [for (final q in j['questions'] as List) pts(q as List)],
       idBubbles: [for (final d in j['id'] as List) pts(d as List)],
       setBubbles: pts(j['set'] as List),
+      pageWidth: ((j['page'] as List?)?[0] as num?)?.toDouble() ?? SheetLayout.pageWidth,
+      pageHeight: ((j['page'] as List?)?[1] as num?)?.toDouble() ?? SheetLayout.pageHeight,
+      picture: j['picture'] == null
+          ? null
+          : SheetPicture(name: j['picture']['name'] as String, jpg: base64Decode(j['picture']['jpg'] as String)),
     );
   }
 }

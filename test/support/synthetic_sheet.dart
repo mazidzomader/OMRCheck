@@ -6,7 +6,7 @@ import 'package:omr_check/core/omr/image_ops.dart';
 import 'package:omr_check/core/omr/sheet_layout.dart';
 
 /// How a student marked one bubble.
-enum MarkStyle { full, light, erased }
+enum MarkStyle { full, light, erased, tick }
 
 /// Renders a sheet exactly as the PDF would print it, with chosen bubbles
 /// filled, at [pxPerMm] resolution.
@@ -76,6 +76,13 @@ GrayImage renderSheet(
         disk(b, 0, SheetLayout.bubbleRadius * 0.9, 120, jitter: 0.4);
       case MarkStyle.erased:
         disk(b, 0, SheetLayout.bubbleRadius * 0.9, 205, jitter: 0.4);
+      case MarkStyle.tick:
+        // A thin pen tick: dots along two short lines.
+        for (var i = 0; i <= 30; i++) {
+          final t = i / 30;
+          disk(MmPoint(b.x - 1.4 + 1.1 * t, b.y + 1.3 * t), 0, 0.22, 40);
+          disk(MmPoint(b.x - 0.3 + 2.2 * t, b.y + 1.3 - 3.0 * t), 0, 0.22, 40);
+        }
     }
   }
 

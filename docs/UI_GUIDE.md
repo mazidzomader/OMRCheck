@@ -49,8 +49,8 @@ Do **not** use:
 | Text secondary | `textMuted` | `#5B5E66` | Labels, meta |
 | Correct | `correct` | `#2E6B3F` | Correct answers (muted forest green) |
 | Wrong | `redPen` | `#B3261E` | Wrong answers; the teacher's red pen |
-| Needs review | `ochre` | `#A86B00` | Flagged / unclear readings |
-| Blank | `graphite` | `#8A8D93` | Unanswered |
+| Needs review | `ochre` | `#946000` | Flagged / unclear readings |
+| Blank | `graphite` | `#85888E` | Unanswered |
 
 ### Dark ("slate")
 | Token | Hex |
@@ -138,6 +138,8 @@ same rules:
   Retake button.
 - **Set code** (V1): the detected set (A–D) is shown beside the roll on Check & save.
 - **Batch mode** (V2): a quiet running counter ("12 marked") in the scan view.
+- **Other printed sheets** (V2): page corners, then place the bubbles. The picture of the sheet takes most
+  of the screen; two rings per block; green rings are lined up, ochre ones are not, always with a line of text.
 - **Classes and student lists** (version not yet assigned): a register per class; a missing-student
   list in the same row style.
 

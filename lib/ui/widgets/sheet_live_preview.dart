@@ -7,6 +7,9 @@ import 'package:printing/printing.dart';
 import '../../core/omr/sheet_config.dart';
 import '../../core/omr/sheet_layout.dart';
 import '../../core/pdf/sheet_pdf.dart';
+import '../pdf_fonts.dart';
+import '../theme/app_theme.dart';
+import 'common.dart';
 
 /// Live preview of the exact printable sheet (FEATURES.md §3.1). It renders the
 /// same PDF that gets printed, so what the teacher sees is what prints.
@@ -56,8 +59,13 @@ class _SheetLivePreviewState extends State<SheetLivePreview> {
     if (config == null) return;
     final gen = ++_generation;
     try {
-      final pdf = await buildSheetPdf(config: config, title: widget.title, subtitle: widget.subtitle);
-      final raster = await Printing.raster(pdf, dpi: 72).first;
+      final pdf = await buildSheetPdf(
+        config: config,
+        title: widget.title,
+        subtitle: widget.subtitle,
+        text: await loadPdfText(),
+      );
+      final raster = await Printing.raster(pdf, dpi: 110).first;
       final image = await raster.toImage();
       if (!mounted || gen != _generation) {
         image.dispose();
@@ -74,24 +82,23 @@ class _SheetLivePreviewState extends State<SheetLivePreview> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
     return AspectRatio(
       aspectRatio: SheetLayout.pageWidth / SheetLayout.pageHeight,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: t.colorScheme.outlineVariant),
+          color: AppColors.printedPaper,
+          border: Border.all(color: context.colors.rule),
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (_image != null) RawImage(image: _image, fit: BoxFit.contain),
+            if (_image != null) RawImage(image: _image, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
             if (widget.config == null)
               Container(
-                color: t.colorScheme.surface.withValues(alpha: 0.85),
+                color: context.colors.paper.withValues(alpha: 0.9),
                 alignment: Alignment.center,
                 padding: const EdgeInsets.all(16),
-                child: Text('Fix the settings above to see the sheet.', style: t.textTheme.bodyMedium),
+                child: Text(context.l.previewInvalid, style: context.text.bodyMedium),
               ),
           ],
         ),
