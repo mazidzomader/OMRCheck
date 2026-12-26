@@ -12,6 +12,9 @@
 Plugin builds need symlinks: Settings → System → For developers → **Developer Mode: On**
 (`start ms-settings:developers`).
 
+While it is off, Android builds and tests still work in Git Bash with
+`export FLUTTER_WINDOWS=false FLUTTER_LINUX=false` and `--no-pub` on each Flutter command.
+
 ## Emulators
 | AVD | Image | Purpose |
 |---|---|---|
@@ -42,4 +45,11 @@ sheet: `adb push sheet.jpg /sdcard/Pictures/` and pick it from the gallery.
 flutter build apk --release --split-per-abi   # Android
 flutter build web
 flutter build windows                         # needs Visual Studio "Desktop development with C++"
+```
+If the release build stops in `:image_picker_android:lintVitalAnalyzeRelease`, that is Android lint
+crashing under JDK 17. Skip that step (from `android/`, Git Bash):
+```bash
+./gradlew assembleRelease -Psplit-per-abi=true -Ptree-shake-icons=true \
+  -Ptarget-platform=android-arm,android-arm64,android-x64 \
+  -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
 ```

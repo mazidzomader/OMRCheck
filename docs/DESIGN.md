@@ -8,11 +8,9 @@ Android first (min Android 8.0 / API 26), desktop later.
 > **This document describes the architecture as currently built.** Where it differs from
 > FEATURES.md, FEATURES.md wins. Known gaps:
 > - Detection is pure Dart (`package:image`); the spec names OpenCV (PROGRESS C3).
-> - The data model lacks classes and student lists (FEATURES.md §3.6).
 > - Since the V1 build: keys are bitmasks with one key per set (ADR-010), exams store their sheet
 >   template (ADR-011), and the marking scheme has sections, grade bands and a pass mark. The data
 >   model below shows the older shape; see `lib/data/models/exam.dart` for the current one.
-> - The ML mark classifier (TFLite) is planned for Version 2, not built.
 
 ## Architecture
 
@@ -28,15 +26,27 @@ lib/
       image_ops.dart         Grayscale, adaptive threshold, connected components, warp
       marker_detector.dart   Finds the 4 corner markers + resolves orientation
       fill_classifier.dart   Adaptive marked/unmarked decision + confidence
+      mark_classifier.dart   Interface for the ML second opinion; combining the two readings
+      page_aligner.dart      Finds sheets without corner squares by their printing
+      sheet_builder.dart     Template builder: blocks, snapping, layout
       omr_engine.dart        Pipeline orchestration → ScanResult
       scan_result.dart       Readings per question / ID digit
     grading/
       grader.dart            Score from answers + key + marking scheme
     pdf/
       sheet_pdf.dart         Printable sheet from SheetLayout
+      pdf_text.dart          Fonts, and images for text the PDF library can't shape
+  l10n/                      English and Bangla strings
   data/
     models/                  Exam, StudentResult (JSON)
-    exam_repository.dart     ChangeNotifier + persistence
+    exam_repository.dart     ChangeNotifier over the store; pending rule, duplicates, missing students
+    stores.dart              SQLite and in-memory stores
+    marking.dart             Batch mode: save at once or hold for checking
+    insights.dart            Rules behind the class summary in words
+    results_table.dart       Tables shared by the CSV and Excel exports
+    files/                   .xlsx reader/writer, class list import
+    mark_model.dart          Runs the TFLite model; entry point for reading a sheet off the UI thread
+    app_settings.dart, app_lock.dart
   ui/
     theme/                   Colors, typography
     screens/                 One file per screen
@@ -54,7 +64,8 @@ Dependency direction: `ui → data → core`. `core` never imports `ui` or `data
 4. **Connected components** on the dark mask. Marker candidates: not touching the image
    border, roughly square bounding box, solid (fill ratio ≥ 0.55), plausible size.
 5. **Marker selection**: test 4-combinations of the largest candidates; keep convex quads
-   with similar marker areas (min/max ≥ 0.4) and the largest enclosed area.
+   with similar marker areas (min/max ≥ 0.4), then the one whose square sizes and orientation
+   mark fit the sheet's geometry best (ADR-022).
 6. **Orientation**: sort the 4 points clockwise; of the 4 cyclic rotations keep those whose
    short/long sides match the A4 portrait shape, then pick the one where the orientation mark
    (solid square right of the top-left marker) is darkest. Handles photos taken sideways or
@@ -76,8 +87,16 @@ teacher tap a bubble to correct a reading before saving.
 Printed-template OMR is a constrained problem: geometry is known exactly, so the hard parts
 are page localisation and robust fill decisions under bad lighting. Classical CV with
 per-sheet adaptive statistics is deterministic, fast on low-end phones, works offline, adds
-no model download, and is easy to test. FEATURES.md puts a small on-device TFLite mark
-classifier (filled / empty / erased) in Version 2.
+no model download, and is easy to test. A small on-device TFLite classifier (filled / empty /
+erased) now checks every bubble as a second opinion (ADR-023).
+
+### Sheets the app didn't print
+There are no corner squares to look for, so steps 3–6 are replaced (`page_aligner.dart`, ADR-024).
+The template holds a picture of the blank sheet. The page is roughly placed by the paper's outline,
+the photo's edges, or the area covered by print, in all four turns. Then patches of the photo are
+matched to the blank sheet in ever finer steps, and one homography is fitted through them. What is
+printed inside a bubble is measured on the blank sheet and subtracted. `sheet_builder.dart` holds the
+builder's logic: bubble blocks and snapping them to the printed circles.
 
 ## Data model
 

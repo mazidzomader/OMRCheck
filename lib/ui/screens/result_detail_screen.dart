@@ -1,161 +1,222 @@
+import 'dart:typed_data';
+
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/grading/answer_codes.dart';
-import '../../core/omr/sheet_config.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
+import '../../data/models/exam.dart';
+import '../../data/models/student_result.dart';
+import '../export_flow.dart';
+import '../messages.dart';
 import '../theme/app_theme.dart';
 import '../widgets/answer_grid.dart';
 import '../widgets/common.dart';
+import '../widgets/sheet_overlay.dart';
+import 'review_screen.dart' show ScoreLine;
 
-/// A saved student result: score breakdown and editable answers.
-class ResultDetailScreen extends StatelessWidget {
+/// A saved student result: score, answers and the marked sheet.
+class ResultDetailScreen extends StatefulWidget {
   const ResultDetailScreen({super.key, required this.examId, required this.resultId});
 
   final String examId;
   final String resultId;
 
-  Future<void> _editIdentity(BuildContext context) async {
+  @override
+  State<ResultDetailScreen> createState() => _ResultDetailScreenState();
+}
+
+class _ResultDetailScreenState extends State<ResultDetailScreen> {
+  late final Future<Uint8List?> _sheet = context.read<ExamRepository>().sheetImage(widget.resultId);
+
+  Future<void> _editStudent(StudentResult r) async {
     final repo = context.read<ExamRepository>();
-    final r = repo.resultsFor(examId).firstWhere((r) => r.id == resultId);
-    final id = TextEditingController(text: r.studentId);
-    final name = TextEditingController(text: r.studentName);
-    final ok = await showDialog<bool>(
+    final updated = await showDialog<StudentResult>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Student'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: id,
-              decoration: const InputDecoration(labelText: 'Roll / ID'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
-        ],
-      ),
+      builder: (_) => _StudentDialog(result: r),
     );
-    if (ok == true) {
-      await repo.upsertResult(r.copyWith(studentId: id.text.trim(), studentName: name.text.trim(), edited: true));
+    if (updated == null || !mounted) return;
+    if (repo.resultWithStudentId(r.examId, updated.studentId, exceptId: r.id) != null) {
+      await inform(context, title: context.l.duplicateTitle(updated.studentId), body: context.l.duplicateEditBody);
+      return;
     }
-    id.dispose();
-    name.dispose();
+    await repo.upsertResult(updated);
   }
 
-  Future<void> _delete(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this result?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok == true && context.mounted) {
-      Navigator.of(context).pop();
-      await context.read<ExamRepository>().deleteResult(resultId);
-    }
+  Future<void> _delete() async {
+    final go = await confirm(context, title: context.l.deleteResultTitle, action: context.l.delete, destructive: true);
+    if (!go || !mounted) return;
+    final repo = context.read<ExamRepository>();
+    Navigator.of(context).pop();
+    await repo.deleteResult(widget.resultId);
   }
 
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<ExamRepository>();
-    final exam = repo.examById(examId);
-    final matches = repo.resultsFor(examId).where((r) => r.id == resultId);
-    if (exam == null || matches.isEmpty) return const Scaffold(body: SizedBox.shrink());
-    final r = matches.first;
-    final g = exam.gradeAnswers(r.answers, setIndex: r.setIndex);
-    final t = Theme.of(context);
-    final s = context.status;
+    final exam = repo.examById(widget.examId);
+    final r = repo.resultById(widget.resultId);
+    if (exam == null || r == null) return const Scaffold(body: SizedBox.shrink());
+    final l = context.l;
+    final g = exam.gradeResult(r);
+    final name = repo.studentName(exam, r);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(r.studentId.isEmpty ? 'Result' : 'Roll ${r.studentId}'),
-        actions: [
-          IconButton(
-            tooltip: 'Edit student',
-            icon: const Icon(Icons.badge_outlined),
-            onPressed: () => _editIdentity(context),
-          ),
-          IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context)),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(name.isNotEmpty ? name : l.rollName(r.studentId)),
+          actions: [
+            IconButton(
+              tooltip: l.reportCard,
+              icon: const Icon(Symbols.description),
+              onPressed: () => shareReportCards(context, exam, [r]),
+            ),
+            PopupMenuButton<VoidCallback>(
+              icon: const Icon(Symbols.more_vert),
+              onSelected: (f) => f(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: () => _editStudent(r), child: Text(l.editStudent)),
+                PopupMenuItem(value: _delete, child: Text(l.deleteResult)),
+              ],
+            ),
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 0, AppTheme.gutter, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (r.studentName.isNotEmpty) Text(r.studentName, style: t.textTheme.titleMedium),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatScore(g.score),
-                        style: t.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: t.colorScheme.primary,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 6),
-                        child: Text(
-                          '/ ${formatScore(g.maxScore)}  ·  ${g.percent.toStringAsFixed(1)}%'
-                          '${g.grade.isEmpty ? '' : '  ·  ${g.grade} · ${g.passed ? 'Pass' : 'Fail'}'}'
-                          '${exam.hasSets && r.setIndex != null ? '  ·  Set ${setLabels[r.setIndex!]}' : ''}',
-                          style: t.textTheme.titleMedium,
-                        ),
-                      ),
-                    ],
-                  ),
+                  Text(_details(context, exam, r, name), style: context.text.bodySmall),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      Pill('${g.correct} right', color: s.correct),
-                      Pill('${g.wrong} wrong', color: s.wrong),
-                      if (g.multiple > 0) Pill('${g.multiple} multiple', color: s.review),
-                      Pill('${g.blank} blank', color: s.blank),
-                      if (r.edited) const Pill('edited by teacher', icon: Icons.edit_outlined),
-                    ],
+                  ScoreLine(
+                    score: formatScore(g.score),
+                    outOf: formatScore(g.maxScore),
+                    note: [
+                      '${g.percent.toStringAsFixed(1)}%',
+                      if (g.grade.isNotEmpty) '${g.grade} · ${l.passFail(g.passed)}',
+                    ].join(' · '),
+                  ),
+                  const SizedBox(height: 4),
+                  OutcomeLine(correct: g.correct, wrong: g.wrong + g.multiple, blank: g.blank),
+                ],
+              ),
+            ),
+            TabBar(
+              tabs: [
+                Tab(text: l.answers),
+                Tab(text: l.sheet),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  AnswerGrid(
+                    optionCount: exam.config.optionCount,
+                    answers: r.answers,
+                    answerKey: exam.keyFor(r.setIndex),
+                    outcomes: g.outcomes,
+                    padding: EdgeInsets.only(bottom: listEnd(context)),
+                    onChanged: (q, v) => repo.upsertResult(r.copyWith(answers: [...r.answers]..[q] = v, edited: true)),
+                  ),
+                  FutureBuilder(
+                    future: _sheet,
+                    builder: (context, snap) {
+                      if (snap.connectionState != ConnectionState.done) return const SizedBox.shrink();
+                      if (snap.data == null) {
+                        return SingleChildScrollView(
+                          child: EmptyNote(title: l.noPhotoTitle, message: l.noPhotoBody),
+                        );
+                      }
+                      return ColoredBox(
+                        color: context.colors.ledger,
+                        child: SheetOverlay(
+                          template: exam.template,
+                          imageJpg: snap.data!,
+                          answers: r.answers,
+                          idDigits: [
+                            for (final ch in r.studentId.padLeft(exam.config.idDigits, '0').split('')) int.tryParse(ch),
+                          ],
+                          setIndex: r.setIndex,
+                          answerKey: exam.keyFor(r.setIndex),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
             ),
-          ),
-          const SectionHeader('Answers — tap to correct'),
-          Card(
-            child: AnswerGrid(
-              optionCount: exam.config.optionCount,
-              values: r.answers,
-              outcomes: g.outcomes,
-              keyForHint: exam.keyFor(r.setIndex),
-              multipleValue: answerMultiple,
-              onChanged: (q, v) {
-                final answers = [...r.answers]..[q] = v < 0 ? answerBlank : v;
-                repo.upsertResult(r.copyWith(answers: answers, edited: true));
-              },
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  String _details(BuildContext context, Exam exam, StudentResult r, String name) {
+    final l = context.l;
+    return [
+      if (name.isNotEmpty) l.rollName(r.studentId),
+      if (exam.hasSets && r.setIndex != null) l.setName(r.setIndex!),
+      if (r.edited) l.editedByTeacher,
+    ].join(' · ');
+  }
+}
+
+class _StudentDialog extends StatefulWidget {
+  const _StudentDialog({required this.result});
+  final StudentResult result;
+
+  @override
+  State<_StudentDialog> createState() => _StudentDialogState();
+}
+
+class _StudentDialogState extends State<_StudentDialog> {
+  late final _roll = TextEditingController(text: widget.result.studentId);
+  late final _name = TextEditingController(text: widget.result.studentName);
+
+  @override
+  void dispose() {
+    _roll.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.l.editStudent),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          TextField(
+            controller: _roll,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: context.l.roll),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(labelText: context.l.name),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
+      FilledButton(
+        onPressed: () => Navigator.pop(
+          context,
+          widget.result.copyWith(studentId: _roll.text.trim(), studentName: _name.text.trim(), edited: true),
+        ),
+        child: Text(context.l.save),
+      ),
+    ],
+  );
 }

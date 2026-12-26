@@ -1,5 +1,6 @@
 package com.omrcheck.omr_check
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// A FragmentActivity, because the app lock's fingerprint prompt needs one.
+class MainActivity : FlutterFragmentActivity()

@@ -1,0 +1,940 @@
+{
+  "@@locale": "en",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "save": "Save",
+  "done": "Done",
+  "delete": "Delete",
+  "remove": "Remove",
+  "add": "Add",
+  "replace": "Replace",
+  "change": "Change",
+  "share": "Share",
+  "print": "Print",
+  "none": "None",
+  "stop": "Stop",
+  "stopping": "Stopping…",
+  "name": "Name",
+  "nameOptional": "Name (optional)",
+  "roll": "Roll",
+  "continueLabel": "Continue",
+  "nOfTotal": "{n} of {total}",
+  "@nOfTotal": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listAnd": "{items} and {last}",
+  "@listAnd": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "correct": "Correct",
+  "wrong": "Wrong",
+  "blank": "Blank",
+  "cancelled": "Cancelled",
+  "noKey": "No key",
+  "check": "Check",
+  "twoMarks": "Two marks",
+  "pass": "Pass",
+  "fail": "Fail",
+  "nCorrect": "{n} correct",
+  "@nCorrect": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nWrong": "{n} wrong",
+  "@nWrong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nBlank": "{n} blank",
+  "@nBlank": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nTwoMarks": "{n} with two marks",
+  "@nTwoMarks": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "countsLine": "{correct} correct, {wrong} wrong, {blank} blank",
+  "@countsLine": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "wrong": {
+        "type": "int"
+      },
+      "blank": {
+        "type": "int"
+      }
+    }
+  },
+  "untitledExam": "Untitled exam",
+  "noRoll": "No roll",
+  "rollLabel": "Roll {roll}",
+  "@rollLabel": {
+    "placeholders": {
+      "roll": {
+        "type": "String"
+      }
+    }
+  },
+  "setLabel": "Set {letter}",
+  "@setLabel": {
+    "placeholders": {
+      "letter": {
+        "type": "String"
+      }
+    }
+  },
+  "setCode": "Set code",
+  "setNotRead": "Not read",
+  "errImage": "This image could not be opened. Try taking the photo again.",
+  "errMarkers": "Couldn't find the four black corner squares. Keep the whole sheet in the photo and avoid strong shadows.",
+  "errBlurry": "The photo is blurred. Hold the phone still, let it focus, and take it again.",
+  "errGlare": "Light is reflecting off the sheet. Tilt the sheet or move away from the lamp, then take it again.",
+  "errSheetSettings": "The sheet settings are not valid.",
+  "couldNotRead": "Couldn't read the sheet",
+  "retake": "Retake",
+  "couldNotOpenCamera": "The camera could not be opened.",
+  "couldNotOpenPhotos": "Your photos could not be opened.",
+  "couldNotOpenFile": "The file could not be opened.",
+  "pdfBroken": "This PDF could not be opened. It may be damaged or protected with a password.",
+  "nNotRead": "{total, plural, =1{The sheet could not be read} other{{n} of {total} could not be read}}",
+  "@nNotRead": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pageN": "Page {n}",
+  "@pageN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "photoN": "Photo {n}",
+  "@photoN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "markSheets": "Mark sheets",
+  "scanAdvice": "Lay the sheet flat in even light. All four black corner squares must be in the photo. Any rotation is fine.",
+  "checkEachSheet": "Check each sheet before saving",
+  "checkEachOn": "You see every sheet and save it yourself.",
+  "checkEachOff": "Clear sheets are saved at once. Doubtful ones wait for you to check.",
+  "sourceCamera": "Use the camera",
+  "sourcePhotos": "Choose photos",
+  "sourcePhoto": "Choose a photo",
+  "sourcePdf": "Import a PDF",
+  "onePagePerStudent": "One page per student",
+  "readingSheet": "Reading the sheet…",
+  "readingPdf": "Reading the PDF…",
+  "takingPhoto": "Taking the photo…",
+  "fitCorners": "Fit all four black corner squares in the frame.",
+  "holdSteady": "Hold steady.",
+  "nextSheet": "Put the next sheet down.",
+  "takePhotoNow": "Take the photo now",
+  "cameraFailed": "The camera could not be started. Check that OMRCheck is allowed to use it.",
+  "usePhoneCamera": "Use the phone camera app",
+  "nMarked": "{n} marked",
+  "@nMarked": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nToCheck": "{n} to check",
+  "@nToCheck": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sameSheetAgain": "Same sheet as before. Nothing was added.",
+  "batchToCheck": "{who}: saved for checking",
+  "@batchToCheck": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "batchSaved": "{who}: {score}",
+  "@batchSaved": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "checkAndSave": "Check and save",
+  "saveAndNext": "Save and next",
+  "sheet": "Sheet",
+  "answers": "Answers",
+  "nNeedChecking": "{n, plural, =1{1 mark needs checking. Tap a bubble to change it.} other{{n} marks need checking. Tap a bubble to change it.}}",
+  "@nNeedChecking": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "rollIncomplete": "The roll is incomplete",
+  "rollIncompleteBody": "Some digits could not be read. Type the roll or tap its bubbles, or save it as it is.",
+  "saveAnyway": "Save anyway",
+  "chooseSetBody": "Choose the set (A–D) marked on this sheet, so the right answer key is used.",
+  "duplicateTitle": "Roll {roll} is already marked",
+  "@duplicateTitle": {
+    "placeholders": {
+      "roll": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateBody": "Replace the earlier result with this sheet?",
+  "duplicateEditBody": "Another sheet in this exam already has this roll. Change or delete that one first.",
+  "savedResult": "{who} saved: {score}",
+  "@savedResult": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSheet": "Delete sheet",
+  "deleteSheetTitle": "Delete this sheet?",
+  "deleteSheetBody": "Exams that already use this sheet keep working.",
+  "discardTitle": "Leave without saving?",
+  "discardBody": "This sheet has not been saved.",
+  "discardChangesBody": "Your changes to this sheet have not been saved.",
+  "discard": "Leave",
+  "rollNotInClass": "Roll {roll} is not on the list for {name}.",
+  "@rollNotInClass": {
+    "placeholders": {
+      "roll": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noPhotoTitle": "No photo of this sheet",
+  "noPhotoBody": "Photos are not part of a backup, and are not kept for checked sheets in the setting for old phones. Use the Answers tab or the paper itself.",
+  "reasonRoll": "Roll not read",
+  "reasonSet": "Set code not read",
+  "reasonAnswers": "Unclear marks",
+  "reasonDuplicate": "Roll already marked",
+  "reasonNotInClass": "Roll not on the class list",
+  "sheetsToCheck": "Sheets to check",
+  "nSheetsToCheck": "{n, plural, =1{1 sheet needs checking} other{{n} sheets need checking}}",
+  "@nSheetsToCheck": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "checkNSheets": "{n, plural, =1{Check 1 sheet} other{Check {n} sheets}}",
+  "@checkNSheets": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notCountedYet": "Not counted in the results until you check them.",
+  "queueEmptyTitle": "Nothing left to check",
+  "queueEmptyBody": "Every sheet counts in the results.",
+  "reportCard": "Report card",
+  "reportCards": "Report cards",
+  "editStudent": "Edit student",
+  "deleteResult": "Delete result",
+  "deleteResultTitle": "Delete this result?",
+  "editedByTeacher": "Corrected by hand",
+  "exams": "Exams",
+  "classes": "Classes",
+  "settings": "Settings",
+  "backUp": "Back up data",
+  "restore": "Restore from backup",
+  "howItWorks": "How it works",
+  "newExam": "New exam",
+  "noExamsTitle": "No exams yet",
+  "noExamsBody": "Make an exam to print its answer sheets, then mark them with this phone.",
+  "keyProgress": "Answer key: {n} of {total} set",
+  "@keyProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "nQuestions": "{n, plural, =1{1 question} other{{n} questions}}",
+  "@nQuestions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "averageShort": "avg {score}",
+  "@averageShort": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "keyIncompleteTitle": "The answer key is not finished",
+  "keyIncompleteBody": "{n, plural, =1{1 question has no answer and will not be marked. You can finish the key later; saved sheets are marked again by themselves.} other{{n} questions have no answer and will not be marked. You can finish the key later; saved sheets are marked again by themselves.}}",
+  "@keyIncompleteBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "markAnyway": "Mark anyway",
+  "finishKey": "Finish the key",
+  "finishKeyHelp": "Tap to finish the key or read it from a master sheet.",
+  "keysIncomplete": "Some sets have no complete answer key",
+  "deleteExamTitle": "Delete “{name}”?",
+  "@deleteExamTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteExamBody": "The exam, its answer key and all its results are removed from this phone.",
+  "examSettings": "Exam settings",
+  "questionAnalysis": "Question analysis",
+  "classSummaryInWords": "Class summary in words",
+  "deleteExam": "Delete exam",
+  "figureMarked": "marked",
+  "average": "average",
+  "highest": "highest",
+  "lowest": "lowest",
+  "passRate": "passed",
+  "answerKey": "Answer key",
+  "printSheets": "Print sheets",
+  "export": "Export",
+  "results": "Results",
+  "sort": "Sort",
+  "sortRoll": "By roll",
+  "sortScore": "Highest marks first",
+  "sortRecent": "Last marked first",
+  "searchResults": "Roll or name",
+  "noSheetsTitle": "No sheets marked yet",
+  "noSheetsBody": "Print the answer sheets, then mark the filled ones with the camera, photos or a PDF.",
+  "nMissing": "{n, plural, =1{1 student has no sheet} other{{n} students have no sheet}}",
+  "@nMissing": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "missingHelp": "On the list for {name} but not marked yet.",
+  "@missingHelp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "missingStudents": "Missing students",
+  "missingOf": "{n} of {total} students in {name} have no marked sheet.",
+  "@missingOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "checkSheetsFirst": "Check the waiting sheets first.",
+  "markSheetsFirst": "Mark some sheets first.",
+  "exportLeavesOut": "{n, plural, =1{1 sheet still needs checking and is left out.} other{{n} sheets still need checking and are left out.}}",
+  "@exportLeavesOut": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "exportExcelHelp": "Results and question analysis",
+  "exportCsvHelp": "Plain table for other programs",
+  "exportPdfHelp": "Results list to print",
+  "reportCardsHelp": "PDF with one page per student",
+  "couldNotExport": "The file could not be made. Check that the phone has free space.",
+  "couldNotPrint": "Printing could not be started.",
+  "analysisEmptyBody": "Mark some sheets to see which questions students missed.",
+  "scoreDistribution": "Marks across the class",
+  "distributionHelp": "Students in each 10% band. Hollow bars are below the pass mark.",
+  "questions": "Questions",
+  "orderByMissed": "Most missed first",
+  "orderByNumber": "In order",
+  "analysisCount": "{n, plural, =1{From 1 sheet} other{From {n} sheets}}",
+  "@analysisCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "questionKey": "Question {n} · key {answer}",
+  "@questionKey": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "percentCorrect": "{n}% correct",
+  "@percentCorrect": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryEmptyTitle": "Not enough sheets yet",
+  "summaryEmptyBody": "Mark at least {n} sheets and finish the answer key to see how the class did.",
+  "@summaryEmptyBody": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "insightOverview": "{count} sheets are marked. The class average is {average}%, and {passed, plural, =0{no student passed} =1{1 student passed} other{{passed} students passed}}.",
+  "@insightOverview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "average": {
+        "type": "int"
+      },
+      "passed": {
+        "type": "int"
+      }
+    }
+  },
+  "insightMiddle": "The middle half of the class scored between {low}% and {high}%.",
+  "@insightMiddle": {
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "insightNearPass": "{n, plural, =1{1 student is within {within}% of passing.} other{{n} students are within {within}% of passing.}} A little help could be enough.",
+  "@insightNearPass": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "within": {
+        "type": "int"
+      }
+    }
+  },
+  "insightSections": "{best} went best, with {bestPercent}% of answers correct. {weakest} went worst, with {weakestPercent}%.",
+  "@insightSections": {
+    "placeholders": {
+      "best": {
+        "type": "String"
+      },
+      "bestPercent": {
+        "type": "int"
+      },
+      "weakest": {
+        "type": "String"
+      },
+      "weakestPercent": {
+        "type": "int"
+      }
+    }
+  },
+  "insightHard": "{n, plural, =1{Question {list} was hard: fewer than 40% got it right.} other{Questions {list} were hard: fewer than 40% got each one right.}}",
+  "@insightHard": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "insightHardMany": "{n} questions were hard: fewer than 40% got each one right. The hardest were {list}.",
+  "@insightHardMany": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "insightPopularWrong": "On question {question}, {percent}% chose {option}, but the key says {answer}. Check the key, or go over this question in class.",
+  "@insightPopularWrong": {
+    "placeholders": {
+      "question": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      },
+      "option": {
+        "type": "String"
+      },
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "insightBlank": "{n, plural, =1{Question {list} was left blank by at least 3 in 10 students.} other{Questions {list} were each left blank by at least 3 in 10 students.}}",
+  "@insightBlank": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "insightEasy": "{n, plural, =1{1 question was easy: at least 90% got it right.} other{{n} questions were easy: at least 90% got each one right.}}",
+  "@insightEasy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "errOneQuestion": "Enter at least 1 question",
+  "errTooManyQuestions": "At most {n} questions fit on one A4 page with these settings",
+  "@errTooManyQuestions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "keyRead": "Answer key read from the master sheet.",
+  "keyReadUnclear": "{n, plural, =1{Answer key read. 1 question needs checking.} other{Answer key read. {n} questions need checking.}}",
+  "@keyReadUnclear": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "changeLayoutTitle": "Change the sheet?",
+  "changeLayoutBody": "Sheets already printed for this exam can no longer be read, and saved results are fitted to the new number of questions.",
+  "examTitleOptional": "Exam title (optional)",
+  "examTitleHint": "Physics class test 3",
+  "detailsOptional": "Details (optional)",
+  "detailsHint": "Printed under the title",
+  "classOptional": "Class (optional)",
+  "numberOfQuestions": "Number of questions",
+  "maxQuestions": "Max {n} questions with these settings",
+  "@maxQuestions": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "optionsPerQuestion": "Options per question",
+  "rollDigits": "Roll digits",
+  "nDigits": "{n, plural, =1{1 digit} other{{n} digits}}",
+  "@nDigits": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "setCodeAtoD": "Set code (A–D)",
+  "setCodeHelp": "One answer key per set",
+  "nameField": "Name field",
+  "dateField": "Date field",
+  "preview": "Preview",
+  "previewInvalid": "Correct the settings above to see the sheet.",
+  "marksPerCorrect": "Marks per correct",
+  "errAboveZero": "Enter a number above 0",
+  "negativePerWrong": "Minus per wrong",
+  "negativeHint": "0.25, or 0 for none",
+  "errZeroOrMore": "Enter 0 or more",
+  "passMark": "Pass mark (%)",
+  "gradesHelp": "Grades: {bands}",
+  "@gradesHelp": {
+    "placeholders": {
+      "bands": {
+        "type": "String"
+      }
+    }
+  },
+  "errPercent": "Enter 0 to 100",
+  "sections": "Sections",
+  "addSection": "Add section",
+  "editSection": "Edit section",
+  "removeSection": "Remove section",
+  "sectionsHelp": "Every question carries the same marks. Add a section to give a range of questions different marks.",
+  "questionsRange": "Questions {from}–{to}",
+  "@questionsRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "sectionLine": "Questions {from}–{to}, {marks} marks each",
+  "@sectionLine": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      },
+      "marks": {
+        "type": "String"
+      }
+    }
+  },
+  "errSectionRange": "Goes past the last question ({n})",
+  "@errSectionRange": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fromQuestion": "From question",
+  "toQuestion": "To question",
+  "keyHelp": "Tap the correct option. Tap more than one to accept several answers. The button at the end cancels a question, so everyone gets its marks.",
+  "keyUnclear": "The shaded rows were unclear on the master sheet. Please check them.",
+  "cancelledRow": "Cancelled, full marks for everyone",
+  "cancelQuestion": "Cancel question",
+  "restoreQuestion": "Restore question",
+  "answerSheet": "Answer sheet",
+  "marking": "Marking",
+  "scanMaster": "Read a master sheet",
+  "createExam": "Create exam",
+  "saveChanges": "Save changes",
+  "printAdvice": "Print on plain white A4 at 100% (“Actual size”), not “Fit to page”. Photocopies work if the four corner squares stay sharp and black.",
+  "newClass": "New class",
+  "renameClass": "Rename class",
+  "deleteClass": "Delete class",
+  "className": "Class name",
+  "classNameHint": "Class 9, Section A",
+  "noClassesTitle": "No classes yet",
+  "noClassesBody": "Add a class list to see names beside rolls and to find students whose sheet is missing.",
+  "nStudents": "{n, plural, =1{1 student} other{{n} students}}",
+  "@nStudents": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteClassTitle": "Delete “{name}”?",
+  "@deleteClassTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteClassBody": "The student list is removed. Exams and results stay, but show rolls without names from this list.",
+  "addStudent": "Add student",
+  "noStudentsTitle": "No students yet",
+  "noStudentsBody": "Import a list from Excel (.xlsx) or CSV with a roll and a name in each row, or add students one by one.",
+  "noName": "No name",
+  "importList": "Import a list",
+  "importHelp": "Check that these are the right columns. Students already on the list with the same roll are updated.",
+  "rollColumn": "Roll column",
+  "nameColumn": "Name column",
+  "columnN": "Column {n}",
+  "@columnN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "columnSample": "Column {n} ({sample})",
+  "@columnSample": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "sample": {
+        "type": "String"
+      }
+    }
+  },
+  "andNMore": "and {n} more",
+  "@andNMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "addNStudents": "{n, plural, =1{Add 1 student} other{Add {n} students}}",
+  "@addNStudents": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importedN": "{n, plural, =1{1 student imported.} other{{n} students imported.}}",
+  "@importedN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "couldNotImport": "Couldn't import the list",
+  "rosterUnreadable": "This file is not an Excel (.xlsx) or CSV file.",
+  "rosterOldExcel": "This is an old Excel file (.xls). Open it in Excel or Google Sheets, save it as .xlsx or CSV, and import that.",
+  "rosterEmpty": "This file has no rows.",
+  "rollTaken": "Already on this list",
+  "language": "Language",
+  "languageSystem": "Same as the phone",
+  "lowEndMode": "Lighter mode for old phones",
+  "lowEndModeHelp": "Reads sheets faster with less detail, and keeps photos only of sheets waiting to be checked.",
+  "appLock": "App lock",
+  "appLockHelp": "Ask for a PIN when OMRCheck opens.",
+  "useBiometric": "Use fingerprint or face",
+  "unlockReason": "Unlock OMRCheck",
+  "enterPin": "Enter your PIN to see your exams.",
+  "unlock": "Unlock",
+  "wrongPin": "That PIN is not right.",
+  "enterPinToTurnOff": "Enter your PIN to turn off the lock.",
+  "turnOff": "Turn off",
+  "turnOn": "Turn on",
+  "choosePin": "Choose a PIN of {min} to {max} digits.",
+  "@choosePin": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatPin": "Type the same PIN again.",
+  "pinsDiffer": "The two PINs are different.",
+  "pin": "PIN",
+  "pinWarning": "A forgotten PIN cannot be recovered. Keep a backup of your exams.",
+  "tooManyTries": "Too many tries. Wait {n} seconds.",
+  "@tooManyTries": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nothingToBackUp": "There is nothing to back up yet.",
+  "couldNotBackUp": "The backup could not be made. Check that the phone has free space.",
+  "couldNotRestore": "Couldn't restore",
+  "restoreTitle": "Restore this backup?",
+  "restoreAction": "Restore",
+  "backupContents": "It has {exams, plural, =1{1 exam} other{{exams} exams}}, {results, plural, =1{1 result} other{{results} results}} and {classes, plural, =1{1 class} other{{classes} classes}}.",
+  "@backupContents": {
+    "placeholders": {
+      "exams": {
+        "type": "int"
+      },
+      "results": {
+        "type": "int"
+      },
+      "classes": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreChoices": "Add: keeps what is on this phone and updates matching items.\n\nReplace: this phone will have exactly what is in the backup.",
+  "replaceAllTitle": "Replace everything on this phone?",
+  "replaceAllBody": "Exams, classes and results that are not in the backup are removed, along with all saved photos of sheets.",
+  "restored": "Backup restored.",
+  "restoreFailedBody": "Something went wrong. What was on this phone has not changed.",
+  "backupNotABackup": "This file is not an OMRCheck backup.",
+  "backupNewer": "This backup was made by a newer version of OMRCheck. Update the app, then try again.",
+  "backupDamaged": "This backup is damaged and could not be read.",
+  "stepExam": "Make an exam",
+  "stepExamBody": "Choose the number of questions, the options, the roll digits and the marks.",
+  "stepPrint": "Print the answer sheet",
+  "stepPrintBody": "Print it on A4 at 100% and give a copy to each student.",
+  "stepKey": "Set the answer key",
+  "stepKeyBody": "Tap the correct answers, or fill in one sheet yourself and read it.",
+  "stepMark": "Mark the sheets",
+  "stepMarkBody": "Photograph each sheet. The page is straightened even if the photo is tilted or upside down.",
+  "stepCheck": "Check what is unclear",
+  "stepCheckBody": "Light marks, erasures and double answers are pointed out. Tap a bubble to correct it.",
+  "stepExport": "Share the results",
+  "stepExportBody": "Export to Excel, CSV or PDF, or print a report card for each student.",
+  "howReadingWorks": "How marks are read",
+  "howReadingWorksBody": "Every bubble is compared with the paper right around it, so shadows do not count as marks. How dark a filled bubble is gets worked out for each sheet, to suit each student’s pen or pencil. Anything doubtful is shown to you and never decided silently.",
+  "privacy": "Privacy",
+  "privacyBody": "Everything happens on this phone. Nothing is uploaded and no account is needed.",
+  "errPage": "This doesn't look like the sheet chosen for this exam. Keep the whole page in the photo, on a darker surface if you can.",
+  "scanAdvicePage": "Lay the sheet flat in even light, on something darker than the paper. The whole page must be in the photo.",
+  "fitPage": "Fit the whole page in the frame.",
+  "sheetUsed": "Sheet",
+  "sheetFromApp": "Printed from OMRCheck",
+  "sheetAnother": "Another printed sheet…",
+  "printedSheets": "Other printed sheets",
+  "printedSheetsHelp": "Board or school sheets you have set up",
+  "noPrintedSheets": "No sheets added",
+  "noPrintedSheetsBody": "Add a blank board or school sheet once. After that, any exam can use it.",
+  "addSheet": "Add a sheet",
+  "blankSheetAdvice": "Use a blank sheet. Lay it flat in even light, on something darker than the paper.",
+  "firstPageOnly": "The first page is used",
+  "pageCorners": "Page corners",
+  "pageCornersHelp": "Drag each ring to a corner of the page.",
+  "turnPicture": "Turn the picture",
+  "paperSize": "Paper size",
+  "cornerN": "Corner {n}",
+  "@cornerN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "placeBubbles": "Place the bubbles",
+  "placeHelpStart": "Add each block of bubbles on the sheet: the questions, the roll number and the set code.",
+  "placeHelpDrag": "Drag the two rings onto the first and the last bubble of the block.",
+  "placeSnapped": "Lined up with the printed bubbles.",
+  "placeNotSnapped": "No printed bubbles found here. Zoom in and move the rings.",
+  "addBubbles": "Add bubbles",
+  "blockQuestions": "Questions",
+  "blockQuestionsHelp": "One column at a time, in order",
+  "blockRoll": "Roll number",
+  "blockQuestionsLine": "Questions {from}–{to}",
+  "@blockQuestionsLine": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "blockRollLine": "Roll number, {n} digits",
+  "@blockRollLine": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "questionsInColumn": "Questions in this column",
+  "errRange": "Between {min} and {max}",
+  "@errRange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "firstRow": "Top row",
+  "firstBubble": "First bubble",
+  "lastBubble": "Last bubble",
+  "saveSheet": "Save sheet",
+  "sheetName": "Sheet name",
+  "sheetNameHint": "Board answer sheet, 60 questions",
+  "notLinedUpTitle": "Save without lining up?",
+  "notLinedUpBody": "Some rings are not on printed bubbles. Marks there may be read wrongly.",
+  "discardSheetTitle": "Leave without saving?",
+  "discardSheetBody": "The bubbles you placed will be lost.",
+  "leave": "Leave",
+  "welcomeTitle": "Mark answer sheets with this phone",
+  "welcomeBody": "Print the sheets, photograph the filled ones, and get every student’s marks. It works without internet.",
+  "welcomeStep1": "Make and print",
+  "welcomeStep1Body": "Choose the number of questions and print the A4 sheet.",
+  "welcomeStep2": "Mark",
+  "welcomeStep2Body": "Hold the phone over each sheet. It takes the photo by itself.",
+  "welcomeStep3": "Check and share",
+  "welcomeStep3Body": "Look at anything unclear, then share the results.",
+  "trySample": "Try with a sample sheet",
+  "startOwn": "Start with my own exam",
+  "sampleExamName": "Practice exam"
+}

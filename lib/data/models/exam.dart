@@ -2,6 +2,7 @@ import '../../core/grading/answer_codes.dart';
 import '../../core/grading/grader.dart';
 import '../../core/omr/sheet_config.dart';
 import '../../core/omr/sheet_layout.dart';
+import 'student_result.dart';
 
 class Exam {
   Exam({
@@ -17,17 +18,18 @@ class Exam {
     this.sections = const [],
     this.passPercent = defaultPassPercent,
     this.gradeBands = defaultGradeBands,
+    this.classId,
   }) : template = template ?? SheetLayout(config).template,
        assert(keys.length == setCountFor(config)),
        assert(keys.every((k) => k.length == config.questionCount));
 
-  factory Exam.create({required String id, required String name, required SheetConfig config}) => Exam(
-    id: id,
-    name: name,
-    config: config,
-    keys: emptyKeys(config),
-    createdAt: DateTime.now(),
-  );
+  factory Exam.create({
+    required String id,
+    required String name,
+    required SheetConfig config,
+    SheetTemplate? template,
+  }) =>
+      Exam(id: id, name: name, config: config, template: template, keys: emptyKeys(config), createdAt: DateTime.now());
 
   static int setCountFor(SheetConfig c) => c.hasSetCode ? SheetConfig.setCount : 1;
 
@@ -58,7 +60,11 @@ class Exam {
   final List<GradeBand> gradeBands;
   final DateTime createdAt;
 
-  String get displayName => name.trim().isEmpty ? 'Untitled exam' : name;
+  /// The class sitting this exam, or null when no class list is linked.
+  final String? classId;
+
+  bool get hasName => name.trim().isNotEmpty;
+  String get displayName => hasName ? name : 'Untitled exam';
 
   MarkingScheme get scheme => MarkingScheme(
     marksPerCorrect: marksPerCorrect,
@@ -77,20 +83,30 @@ class Exam {
   int get keysSet => [for (var s = 0; s < keys.length; s++) keysSetIn(s)].reduce((a, b) => a < b ? a : b);
   bool get keyComplete => keys.every((k) => k.every(keyIsSet));
 
+  /// True when [r] must be checked by the teacher before it counts: it is in the
+  /// review queue, or its set isn't known and so neither is its answer key.
+  bool isPending(StudentResult r) => r.pending || (hasSets && r.setIndex == null);
+
+  GradeSummary gradeResult(StudentResult r) => gradeAnswers(r.answers, setIndex: r.setIndex);
+
   GradeSummary gradeAnswers(List<int> answers, {int? setIndex}) => grade(answers, keyFor(setIndex), scheme);
 
   /// Maximum marks (same for every set unless keys differ in cancelled/unset questions).
   double get maxScore => grade(const [], keyFor(0), scheme).maxScore;
 
+  /// A new [config] without a [template] means a sheet printed by the app.
   Exam copyWith({
     String? name,
     String? subtitle,
     SheetConfig? config,
+    SheetTemplate? template,
     List<List<int>>? keys,
     double? marksPerCorrect,
     double? negativeMark,
     List<Section>? sections,
     double? passPercent,
+    String? classId,
+    bool clearClass = false,
   }) {
     final newConfig = config ?? this.config;
     final oldKeys = keys ?? this.keys;
@@ -107,7 +123,7 @@ class Exam {
       name: name ?? this.name,
       subtitle: subtitle ?? this.subtitle,
       config: newConfig,
-      template: newConfig == this.config ? template : null,
+      template: template ?? (newConfig == this.config ? this.template : null),
       keys: fitted,
       marksPerCorrect: marksPerCorrect ?? this.marksPerCorrect,
       negativeMark: negativeMark ?? this.negativeMark,
@@ -115,6 +131,7 @@ class Exam {
       passPercent: passPercent ?? this.passPercent,
       gradeBands: gradeBands,
       createdAt: createdAt,
+      classId: clearClass ? null : (classId ?? this.classId),
     );
   }
 
@@ -138,6 +155,7 @@ class Exam {
     'passPercent': passPercent,
     'gradeBands': [for (final b in gradeBands) b.toJson()],
     'createdAt': createdAt.toIso8601String(),
+    'classId': ?classId,
   };
 
   factory Exam.fromJson(Map<String, dynamic> j) {
@@ -168,6 +186,7 @@ class Exam {
           ? defaultGradeBands
           : [for (final b in j['gradeBands'] as List) GradeBand.fromJson(b as Map<String, dynamic>)],
       createdAt: DateTime.parse(j['createdAt'] as String),
+      classId: j['classId'] as String?,
     );
   }
 }

@@ -93,3 +93,62 @@ templates and marking settings. Exported through the system share sheet; importe
 picker (any file type, because Android doesn't know `.omrcheck`; content is validated). Backups from
 a newer format version are refused with an "update the app" message. Restore offers Replace (exact
 copy) or Add (merge by id; backup wins).
+
+## ADR-016 — Sheets waiting for a check don't count
+**Status:** accepted (2026-12-23)
+In batch mode a sheet with an unread roll or set, unclear or double marks, a roll that is already marked
+or not on the class list is saved as `pending`. Pending sheets are left out of averages, analysis and
+exports until the teacher has checked them, so a misread never reaches a result unseen. A sheet of an
+exam with sets but no set is always pending.
+
+## ADR-017 — Database version 2, sheet photos, backup format 2
+**Status:** accepted (2026-12-23). Extends ADR-014 and ADR-015.
+New tables `classes` and `sheet_images` (flattened sheet as JPEG, about 110 KB each). Rows are saved with
+update-then-insert, never `INSERT OR REPLACE`, which deletes the row first and takes its children with it.
+Backups gain `classes` (format 2; format 1 still opens). Photos stay out of backups to keep the file
+small enough to share.
+
+## ADR-018 — Own .xlsx reader and writer
+**Status:** accepted (2026-12-23)
+`lib/data/files/` writes and reads the small part of .xlsx we need with `archive` and `xml`. Cells are
+typed, so rolls keep their leading zeros and scores stay numbers. The old .xls format is refused with advice.
+
+## ADR-019 — Bangla in PDFs is drawn as images
+**Status:** accepted (2026-12-23)
+The `pdf` package can't join Bangla letters. Text it can't shape is drawn by Flutter's text engine at
+360 dpi and placed as an image (`PdfTextKit`). Everything else stays real text.
+
+## ADR-020 — Localisation
+**Status:** accepted (2026-12-23)
+gen-l10n with `app_en.arb` and `app_bn.arb`. Digits stay Western in Bangla to match the printed sheet,
+and exported files keep English labels. Both can be changed.
+
+## ADR-021 — App lock
+**Status:** accepted (2026-12-23)
+A PIN of 4–8 digits, stored as a salted PBKDF2 hash in the app settings, plus `local_auth` for fingerprint
+or face. It locks at launch and after a minute in the background. It keeps other people out of the app; it
+does not encrypt the database.
+
+## ADR-022 — Corners must fit one sheet
+**Status:** accepted (2026-12-23)
+The largest plausible quad could join two sheets, or a sheet and chair legs. Corner sets are now scored by
+how well each square's size and the orientation mark match the sheet's geometry. Live capture requires a
+good fit; a photo falls back to the largest quad.
+
+## ADR-023 — Mark classifier as a second opinion
+**Status:** accepted (2026-12-23). Extends ADR-005.
+A small network (24×24 crop → empty / filled / erased) runs with LiteRT through `flutter_litert`, the
+maintained successor of `tflite_flutter`. The engine sees only the `MarkClassifier` interface, so `core`
+stays pure Dart and still works if the model can't load. Where model and darkness rule agree, nothing
+changes. Where they differ, the row is always flagged, and shows the model's reading only if it is at
+least 80% sure. The model is trained by `tool/train_mark_model.py` on drawn bubbles, because no real sheets
+are available; it should be checked against real ones. Its accuracy on drawn bubbles (99.5%) says little
+about real paper.
+
+## ADR-024 — Other printed sheets are found by comparing with a blank one
+**Status:** accepted (2026-12-23)
+Board sheets have no marks we can rely on, so a template keeps a picture of the blank sheet (about 100 KB)
+and photos are aligned to it. The teacher checks the page corners once and drags two rings per block;
+grids snap to the printed circles, and a grid that finds none is pointed out. Exams keep their own copy of
+the layout, so deleting a saved sheet breaks nothing. Database version 3 and backup format 3 add `sheets`.
+Whether this belongs in Version 1 is still open decision D2.

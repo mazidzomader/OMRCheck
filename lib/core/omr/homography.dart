@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// A 2D point in double precision (pixels or millimetres depending on use).
 class Vec2 {
   const Vec2(this.x, this.y);
@@ -48,6 +50,48 @@ class Homography {
         ..[8] = v;
     }
     return Homography._(_solve(a));
+  }
+
+  /// The transform that fits any number of point pairs best, each counting as
+  /// much as its weight. Needs at least four pairs that aren't in a line.
+  factory Homography.leastSquares(List<Vec2> src, List<Vec2> dst, List<double> weights) {
+    // Centred and scaled first, or the sums below lose all precision.
+    (Vec2, double) frame(List<Vec2> p) {
+      var c = const Vec2(0, 0);
+      for (final v in p) {
+        c = c + v;
+      }
+      c = Vec2(c.x / p.length, c.y / p.length);
+      var d = 0.0;
+      for (final v in p) {
+        d += math.sqrt((v - c).lengthSquared);
+      }
+      return (c, math.max(1e-9, d / p.length));
+    }
+
+    final (sc, ss) = frame(src);
+    final (dc, ds) = frame(dst);
+    final m = List.generate(8, (_) => List<double>.filled(9, 0));
+    for (var i = 0; i < src.length; i++) {
+      final x = (src[i].x - sc.x) / ss, y = (src[i].y - sc.y) / ss;
+      final u = (dst[i].x - dc.x) / ds, v = (dst[i].y - dc.y) / ds;
+      for (final row in [
+        [x, y, 1.0, 0.0, 0.0, 0.0, -x * u, -y * u, u],
+        [0.0, 0.0, 0.0, x, y, 1.0, -x * v, -y * v, v],
+      ]) {
+        for (var r = 0; r < 8; r++) {
+          for (var c = 0; c < 9; c++) {
+            m[r][c] += weights[i] * row[r] * row[c];
+          }
+        }
+      }
+    }
+    final h = Homography._(_solve(m));
+    const unit = [Vec2(-1, -1), Vec2(1, -1), Vec2(1, 1), Vec2(-1, 1)];
+    return Homography.fromPoints(
+      [for (final p in unit) Vec2(p.x * ss + sc.x, p.y * ss + sc.y)],
+      [for (final p in unit.map(h.mapPoint)) Vec2(p.x * ds + dc.x, p.y * ds + dc.y)],
+    );
   }
 
   Vec2 map(double x, double y) {

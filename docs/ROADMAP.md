@@ -23,7 +23,7 @@ Mirrors `docs/FEATURES.md` §5 (the source of truth). Status of each item is in 
 - Smart insights (plain-language class performance, on-device)
 
 ## Not yet placed in a version
-These FEATURES.md §3 items await the user's placement: review queue; classes, student lists,
+All built (see PROGRESS), but these FEATURES.md §3 items await the user's placement: review queue; classes, student lists,
 roster import, missing-student list; pass rate; score distribution chart; Excel export; report
 card PDF; onboarding; app lock; low-end device mode; the "Ink & Paper" design refresh.
 

@@ -1,25 +1,27 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/csv_export.dart';
-import '../../data/results_pdf.dart';
 import '../../data/exam_repository.dart';
 import '../../data/exam_stats.dart';
+import '../../data/models/class_list.dart';
 import '../../data/models/exam.dart';
-import '../../core/omr/sheet_config.dart';
-import '../../data/models/student_result.dart';
+import '../export_flow.dart';
+import '../messages.dart';
 import '../scan_flow.dart';
-import '../share_util.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'analysis_screen.dart';
+import 'class_summary_screen.dart';
 import 'exam_editor_screen.dart';
+import 'missing_students_screen.dart';
 import 'result_detail_screen.dart';
-import 'review_screen.dart';
+import 'review_queue_screen.dart';
 import 'sheet_preview_screen.dart';
 
-enum _Sort { score, id, recent }
+enum _Sort { roll, score, recent }
 
+/// One exam: summary figures, then the results register.
 class ExamDetailScreen extends StatefulWidget {
   const ExamDetailScreen({super.key, required this.examId});
   final String examId;
@@ -29,151 +31,45 @@ class ExamDetailScreen extends StatefulWidget {
 }
 
 class _ExamDetailScreenState extends State<ExamDetailScreen> {
-  _Sort _sort = _Sort.score;
+  _Sort _sort = _Sort.roll;
   String _query = '';
 
-  Future<void> _scanLoop(Exam exam) async {
+  Future<void> _mark(Exam exam) async {
     if (!exam.keyComplete) {
+      final l = context.l;
       final go = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          icon: const Icon(Icons.key_outlined),
-          title: const Text('Answer key incomplete'),
-          content: Text(
-            '${exam.config.questionCount - exam.keysSet} questions have no correct answer set and '
-            'will not be graded. You can scan now and finish the key later — scores update automatically.',
-          ),
+          title: Text(l.keyIncompleteTitle),
+          content: Text(l.keyIncompleteBody(exam.config.questionCount - exam.keysSet)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Set key first')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Scan anyway')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.markAnyway)),
+            FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(l.finishKey)),
           ],
         ),
       );
-      if (!mounted) return;
-      if (go != true) {
-        _edit(exam, focusKey: true);
-        return;
-      }
+      if (go == null || !mounted) return;
+      if (!go) return _edit(exam, focusKey: true);
     }
-    ScanSource? source;
-    while (mounted) {
-      // ignore: use_build_context_synchronously — guarded by the loop's mounted check.
-      source ??= await chooseScanSource(context);
-      if (source == null || !mounted) return;
-      // ignore: use_build_context_synchronously — guarded above.
-      final batch = await scanSheets(context, exam.template, source: source);
-      if (batch == null || !mounted) return;
-      final n = batch.results.length;
-      for (var i = 0; i < n; i++) {
-        final last = i == n - 1;
-        final next = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => ReviewScreen(
-              exam: exam,
-              scan: batch.results[i],
-              position: batch.fromPdf ? 'page ${i + 1} of $n' : null,
-              nextLabel: batch.fromPdf ? (last ? 'Save' : 'Save & next page') : null,
-            ),
-          ),
-        );
-        if (next != true || !mounted) return;
-      }
-      // A PDF is finished once every page is checked; photos keep going.
-      if (batch.fromPdf) return;
-    }
+    if (mounted) await markSheets(context, exam);
   }
 
-  void _edit(Exam exam, {bool focusKey = false}) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ExamEditorScreen(exam: exam, focusKey: focusKey),
-      ),
-    );
-  }
-
-  Future<void> _export(Exam exam, List<StudentResult> results) async {
-    if (results.isEmpty) {
-      showMessage(context, 'Scan some sheets first.');
-      return;
-    }
-    try {
-      await shareTextFile(
-        context,
-        fileName: '${safeFileName(exam.displayName)}_results.csv',
-        content: buildResultsCsv(exam, results),
-        mimeType: 'text/csv',
-      );
-    } catch (e) {
-      if (mounted) showMessage(context, 'Could not export: $e');
-    }
-  }
-
-  Future<void> _exportPdf(Exam exam, List<StudentResult> results) async {
-    if (results.isEmpty) {
-      showMessage(context, 'Mark some sheets first.');
-      return;
-    }
-    try {
-      final bytes = await buildResultsPdf(exam, results);
-      if (!mounted) return;
-      await shareBytesFile(
-        context,
-        fileName: '${safeFileName(exam.displayName)}_results.pdf',
-        bytes: bytes,
-        mimeType: 'application/pdf',
-      );
-    } catch (e) {
-      if (mounted) showMessage(context, 'Could not export: $e');
-    }
-  }
-
-  Future<void> _showExport(Exam exam, List<StudentResult> results) async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.table_view_outlined),
-              title: const Text('CSV'),
-              subtitle: const Text('Opens in Excel or Google Sheets'),
-              onTap: () => Navigator.pop(context, 'csv'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('PDF'),
-              subtitle: const Text('Printable results list'),
-              onTap: () => Navigator.pop(context, 'pdf'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (choice == 'csv') await _export(exam, results);
-    if (choice == 'pdf') await _exportPdf(exam, results);
-  }
+  void _edit(Exam exam, {bool focusKey = false}) =>
+      push<void>(context, ExamEditorScreen(exam: exam, focusKey: focusKey));
 
   Future<void> _delete(Exam exam) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete "${exam.displayName}"?'),
-        content: const Text('The exam, its answer key and all scanned results will be removed.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final l = context.l;
+    final go = await confirm(
+      context,
+      title: l.deleteExamTitle(l.examName(exam)),
+      body: l.deleteExamBody,
+      action: l.delete,
+      destructive: true,
     );
-    if (ok != true || !mounted) return;
+    if (!go || !mounted) return;
+    final repo = context.read<ExamRepository>();
     Navigator.of(context).pop();
-    await context.read<ExamRepository>().deleteExam(exam.id);
+    await repo.deleteExam(exam.id);
   }
 
   @override
@@ -181,260 +77,176 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     final repo = context.watch<ExamRepository>();
     final exam = repo.examById(widget.examId);
     if (exam == null) return const Scaffold(body: SizedBox.shrink());
-    final results = repo.resultsFor(exam.id);
+    final l = context.l;
+    final results = repo.checkedResultsFor(exam.id);
+    final waiting = repo.pendingResultsFor(exam.id).length;
+    final cls = repo.classById(exam.classId);
+    final missing = repo.missingStudents(exam).length;
     final stats = ExamStats.of(exam, results);
-    final t = Theme.of(context);
+    final marked = stats.count > 0;
 
-    final graded = [for (final r in results) (r, exam.gradeAnswers(r.answers, setIndex: r.setIndex))];
     final q = _query.trim().toLowerCase();
-    final shown =
-        graded
-            .where(
-              (e) =>
-                  q.isEmpty || e.$1.studentId.toLowerCase().contains(q) || e.$1.studentName.toLowerCase().contains(q),
-            )
+    final rows =
+        [for (final r in results) (result: r, grade: exam.gradeResult(r), name: repo.studentName(exam, r))]
+            .where((e) => q.isEmpty || e.result.studentId.contains(q) || e.name.toLowerCase().contains(q))
             .toList()
           ..sort(
             (a, b) => switch (_sort) {
-              _Sort.score => b.$2.score.compareTo(a.$2.score),
-              _Sort.id => a.$1.studentId.compareTo(b.$1.studentId),
-              _Sort.recent => b.$1.scannedAt.compareTo(a.$1.scannedAt),
+              _Sort.roll => compareRolls(a.result.studentId, b.result.studentId),
+              _Sort.score => b.grade.score.compareTo(a.grade.score),
+              _Sort.recent => b.result.scannedAt.compareTo(a.result.scannedAt),
             },
           );
 
+    final details = [exam.subtitle, if (cls != null && cls.name != exam.subtitle) cls.name].where((s) => s.isNotEmpty);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(exam.displayName),
+        title: Text(l.examName(exam)),
         actions: [
-          IconButton(tooltip: 'Edit exam & key', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(exam)),
-          PopupMenuButton<String>(
-            onSelected: (v) => switch (v) {
-              'print' => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SheetPreviewScreen(exam: exam))),
-              'analysis' => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => AnalysisScreen(examId: exam.id))),
-              'export' => _export(exam, results),
-              'exportPdf' => _exportPdf(exam, results),
-              'delete' => _delete(exam),
-              _ => null,
-            },
-            itemBuilder: (_) => const [
+          PopupMenuButton<VoidCallback>(
+            icon: const Icon(Symbols.more_vert),
+            onSelected: (f) => f(),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: () => _edit(exam), child: Text(l.examSettings)),
               PopupMenuItem(
-                value: 'print',
-                child: ListTile(leading: Icon(Icons.print_outlined), title: Text('Print answer sheets')),
+                value: () => push<void>(context, AnalysisScreen(examId: exam.id)),
+                child: Text(l.questionAnalysis),
               ),
               PopupMenuItem(
-                value: 'analysis',
-                child: ListTile(leading: Icon(Icons.insights_outlined), title: Text('Question analysis')),
+                value: () => push<void>(context, ClassSummaryScreen(examId: exam.id)),
+                child: Text(l.classSummaryInWords),
               ),
-              PopupMenuItem(
-                value: 'export',
-                child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Export CSV')),
-              ),
-              PopupMenuItem(
-                value: 'exportPdf',
-                child: ListTile(leading: Icon(Icons.picture_as_pdf_outlined), title: Text('Export PDF')),
-              ),
-              PopupMenuItem(
-                value: 'delete',
-                child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Delete exam')),
-              ),
+              PopupMenuItem(value: () => _delete(exam), child: Text(l.deleteExam)),
             ],
           ),
         ],
       ),
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            sliver: SliverList.list(
-              children: [
-                if (exam.subtitle.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      exam.subtitle,
-                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                _StatsRow(stats: stats),
-                const SizedBox(height: 12),
-                if (!exam.keyComplete)
-                  Card(
-                    color: context.status.review.withValues(alpha: 0.12),
-                    child: ListTile(
-                      leading: Icon(Icons.key_outlined, color: context.status.review),
-                      title: Text(
-                        exam.hasSets
-                            ? 'Answer keys incomplete for some sets'
-                            : 'Answer key: ${exam.keysSet} of ${exam.config.questionCount} set',
-                      ),
-                      subtitle: const Text('Tap to finish the key, or scan a master sheet'),
-                      onTap: () => _edit(exam, focusKey: true),
-                    ),
-                  ),
-                if (!exam.keyComplete) const SizedBox(height: 12),
-                Row(
+          SliverList.list(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 0, AppTheme.gutter, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .push(MaterialPageRoute(builder: (_) => SheetPreviewScreen(exam: exam))),
-                        icon: const Icon(Icons.print_outlined),
-                        label: const Text('Print sheets'),
+                    if (details.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(details.join(' · '), style: context.text.bodySmall),
                       ),
+                    if (marked)
+                      FigureRow([
+                        Figure(value: '${stats.count}', label: l.figureMarked),
+                        Figure(
+                          value: '${formatAverage(stats.average)}/${formatScore(stats.maxScore)}',
+                          label: l.average,
+                        ),
+                        Figure(value: formatScore(stats.highest), label: l.highest),
+                        Figure(value: formatScore(stats.lowest), label: l.lowest),
+                        Figure(value: '${stats.passRate.round()}%', label: l.passRate),
+                      ]),
+                  ],
+                ),
+              ),
+              const Divider(),
+              if (waiting > 0)
+                RegisterRow(
+                  title: l.nSheetsToCheck(waiting),
+                  subtitle: l.notCountedYet,
+                  leading: Icon(Symbols.flag, color: context.colors.ochre),
+                  onTap: () => push<void>(context, ReviewQueueScreen(examId: exam.id)),
+                ),
+              if (!exam.keyComplete)
+                RegisterRow(
+                  title: exam.hasSets ? l.keysIncomplete : l.keyProgress(exam.keysSet, exam.config.questionCount),
+                  subtitle: l.finishKeyHelp,
+                  leading: Icon(Symbols.flag, color: context.colors.ochre),
+                  onTap: () => _edit(exam, focusKey: true),
+                ),
+              if (cls != null && missing > 0 && (marked || waiting > 0))
+                RegisterRow(
+                  title: l.nMissing(missing),
+                  subtitle: l.missingHelp(cls.name),
+                  leading: const Icon(Symbols.groups),
+                  onTap: () => push<void>(context, MissingStudentsScreen(examId: exam.id)),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                child: Wrap(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _edit(exam, focusKey: true),
+                      icon: const Icon(Symbols.key),
+                      label: Text(l.answerKey),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _showExport(exam, results),
-                        icon: const Icon(Icons.ios_share),
-                        label: const Text('Export'),
+                    if (exam.template.isOwnSheet)
+                      TextButton.icon(
+                        onPressed: () => push<void>(context, SheetPreviewScreen(exam: exam)),
+                        icon: const Icon(Symbols.print),
+                        label: Text(l.printSheets),
                       ),
+                    TextButton.icon(
+                      onPressed: () => exportResults(context, exam),
+                      icon: const Icon(Symbols.ios_share),
+                      label: Text(l.export),
                     ),
                   ],
                 ),
-                SectionHeader(
-                  'Results (${results.length})',
-                  trailing: results.isEmpty
-                      ? null
-                      : PopupMenuButton<_Sort>(
-                          tooltip: 'Sort',
-                          initialValue: _sort,
-                          onSelected: (s) => setState(() => _sort = s),
-                          icon: const Icon(Icons.sort, size: 20),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: _Sort.score, child: Text('Highest score')),
-                            PopupMenuItem(value: _Sort.id, child: Text('Student ID')),
-                            PopupMenuItem(value: _Sort.recent, child: Text('Recently scanned')),
-                          ],
-                        ),
-                ),
-                if (results.length > 5)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
-                        hintText: 'Search by ID or name',
-                        isDense: true,
-                      ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
+              ),
+              const Divider(),
+              if (marked)
+                SectionTitle(
+                  l.results,
+                  padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 16, 8, 0),
+                  trailing: PopupMenuButton<_Sort>(
+                    tooltip: l.sort,
+                    initialValue: _sort,
+                    onSelected: (s) => setState(() => _sort = s),
+                    icon: const Icon(Symbols.sort),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: _Sort.roll, child: Text(l.sortRoll)),
+                      PopupMenuItem(value: _Sort.score, child: Text(l.sortScore)),
+                      PopupMenuItem(value: _Sort.recent, child: Text(l.sortRecent)),
+                    ],
                   ),
-              ],
-            ),
+                )
+              else if (waiting == 0)
+                EmptyNote(title: l.noSheetsTitle, message: l.noSheetsBody),
+              if (results.length > 8)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 4, AppTheme.gutter, 12),
+                  child: TextField(
+                    decoration: InputDecoration(prefixIcon: const Icon(Symbols.search), hintText: l.searchResults),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+            ],
           ),
-          if (results.isEmpty)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.document_scanner_outlined,
-                title: 'No sheets scanned yet',
-                message: 'Tap "Scan sheet" and take a photo of a filled answer sheet.',
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-              sliver: SliverList.separated(
-                itemCount: shown.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, i) {
-                  final (r, g) = shown[i];
-                  final pct = g.percent;
-                  final color = pct >= 80
-                      ? context.status.correct
-                      : pct >= 40
-                      ? t.colorScheme.primary
-                      : context.status.wrong;
-                  return Card(
-                    child: ListTile(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ResultDetailScreen(examId: exam.id, resultId: r.id),
-                        ),
-                      ),
-                      leading: CircleAvatar(
-                        backgroundColor: color.withValues(alpha: 0.15),
-                        child: Text(
-                          '${pct.round()}%',
-                          style: t.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      title: Text(
-                        r.studentId.isEmpty ? 'No ID' : r.studentId,
-                        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-                      ),
-                      subtitle: Text(
-                        [
-                          if (r.studentName.isNotEmpty) r.studentName,
-                          [
-                            if (r.setIndex != null && exam.hasSets) 'Set ${setLabels[r.setIndex!]}',
-                            if (g.grade.isNotEmpty) '${g.grade} · ${g.passed ? 'Pass' : 'Fail'}',
-                            '${g.correct} right · ${g.wrong + g.multiple} wrong · ${g.blank} blank',
-                          ].join(' · '),
-                        ].join('\n'),
-                      ),
-                      isThreeLine: r.studentName.isNotEmpty,
-                      trailing: Text(
-                        '${formatScore(g.score)}/${formatScore(g.maxScore)}',
-                        style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+          SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, i) {
+              final (:result, :grade, :name) = rows[i];
+              final roll = l.rollName(result.studentId);
+              return RegisterRow(
+                title: name.isEmpty ? roll : name,
+                subtitle: [
+                  if (name.isNotEmpty) roll,
+                  if (exam.hasSets) l.setName(result.setIndex!),
+                  l.countsLine(grade.correct, grade.wrong + grade.multiple, grade.blank),
+                ].join(' · '),
+                trailing: '${formatScore(grade.score)}/${formatScore(grade.maxScore)}',
+                trailingNote: grade.grade.isEmpty ? null : '${grade.grade} · ${l.passFail(grade.passed)}',
+                onTap: () => push<void>(context, ResultDetailScreen(examId: exam.id, resultId: result.id)),
+              );
+            },
+          ),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _scanLoop(exam),
-        icon: const Icon(Icons.document_scanner),
-        label: const Text('Scan sheet'),
-      ),
-    );
-  }
-}
-
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.stats});
-  final ExamStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final has = stats.count > 0;
-    String v(double x) => has ? formatScore(x) : '–';
-    final tiles = [
-      StatTile(label: 'Scanned', value: '${stats.count}', icon: Icons.people_outline),
-      StatTile(label: 'Average', value: v(stats.average), icon: Icons.functions),
-      StatTile(label: 'Highest', value: v(stats.highest), icon: Icons.arrow_upward, color: context.status.correct),
-      StatTile(label: 'Lowest', value: v(stats.lowest), icon: Icons.arrow_downward, color: context.status.wrong),
-    ];
-    final pass = Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: StatTile(
-        label: 'Pass rate',
-        value: has ? '${stats.passRate.round()}%  (${stats.passCount} of ${stats.count})' : '–',
-        icon: Icons.task_alt,
-      ),
-    );
-    Widget row(List<Widget> items) => Row(
-      children: [
-        for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: items[i])],
-      ],
-    );
-    // Four tiles fit side by side only on wider screens; phones get a 2×2 grid.
-    return LayoutBuilder(
-      builder: (context, c) => Column(
-        children: [
-          if (c.maxWidth >= 560)
-            row(tiles)
-          else ...[row(tiles.sublist(0, 2)), const SizedBox(height: 8), row(tiles.sublist(2))],
-          pass,
-        ],
+      bottomNavigationBar: BottomBar(
+        child: FilledButton(onPressed: () => _mark(exam), child: Text(l.markSheets)),
       ),
     );
   }
